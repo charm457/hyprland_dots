@@ -59,18 +59,47 @@ start_wallpaper() {
     fi
 }
 
-# 3. Инициализация активной темы
+# 3. Инициализация активной темы / профиля
 init_theme() {
-    local cur="black_solid"
+    local active_profile=""
+    if [[ -f "$CACHE_DIR/active_profile" ]]; then
+        active_profile=$(tr -d '[:space:]' < "$CACHE_DIR/active_profile")
+    fi
+
+    local cur=""
     if [[ -f "$CACHE_DIR/sidebar_theme" ]]; then
-        cur=$(cat "$CACHE_DIR/sidebar_theme")
+        cur=$(tr -d '[:space:]' < "$CACHE_DIR/sidebar_theme")
+    fi
+
+    # Фолбэк для пустого кэша с учётом активного профиля
+    if [[ -z "$cur" ]]; then
+        if [[ "$active_profile" == "cybrdots" ]]; then
+            cur="cybrcore"
+        elif [[ "$active_profile" == "macos" ]]; then
+            cur="macos_glass"
+        else
+            cur="black_solid"
+        fi
+    fi
+
+    # Нативная тема cybrcore не делится на cat_sub; не сбрасываем её в black_solid
+    if [[ "$cur" == "cybrcore" ]]; then
+        [[ -f "$HYPR_DIR/profiles/cybrdots/current_theme.conf" ]] && cp -f "$HYPR_DIR/profiles/cybrdots/current_theme.conf" "$HYPR_DIR/current_theme.conf"
+        [[ -f "$HYPR_DIR/profiles/cybrdots/current_theme.lua" ]] && cp -f "$HYPR_DIR/profiles/cybrdots/current_theme.lua" "$HYPR_DIR/current_theme.lua"
+        command -v hyprctl &>/dev/null && hyprctl reload &>/dev/null || true
+        return 0
     fi
 
     local cat="${cur%%_*}"
     local sub="${cur#*_}"
     if [[ -z "$cat" || -z "$sub" || "$cat" == "$sub" ]]; then
-        cat="black"
-        sub="solid"
+        if [[ "$active_profile" == "macos" ]]; then
+            cat="macos"
+            sub="glass"
+        else
+            cat="black"
+            sub="solid"
+        fi
     fi
 
     "$HYPR_DIR/scripts/theme_ctl.sh" set "$cat" "$sub" &>/dev/null || true
