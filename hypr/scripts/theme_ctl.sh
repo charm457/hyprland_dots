@@ -25,7 +25,7 @@ menu_icon() {
     cur=$(get_current_theme)
     if [[ "$cur" == macos* ]]; then
         echo ""
-    elif [[ "$cur" == cyber* ]]; then
+    elif [[ "$cur" == cyber* || "$cur" == "cybrcore" ]]; then
         echo "󰊠"
     elif [[ "$cur" == white* ]]; then
         echo "󰄛"
