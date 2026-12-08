@@ -56,7 +56,8 @@
     "clock": {
         "format": "󰃭 {:%a %d %b}  󱑍 {:%H:%M}",
         "format-alt": "{:%Y-%m-%d  %H:%M:%S}",
-        "tooltip-format": "<tt><small>{calendar}</small></tt>",
+        "tooltip-format": "<tt><small>{calendar}</small></tt>\n\nЛКМ: Настройки мониторов",
+        "on-click": "~/.config/hypr/scripts/monitor_popup_toggle.sh",
         "interval": 1
     },
     "pulseaudio": {

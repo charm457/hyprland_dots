@@ -9,11 +9,19 @@ local home = os.getenv("HOME") or "/home/linux"
 ---- MONITORS ----
 ------------------
 hl.monitor({
+    output   = "eDP-1",
+    mode     = "preferred",
+    position = "0x0",
+    scale    = 1,
+})
+-- Автоматический подбор любого нового внешнего монитора с масштабированием под интерфейс ноутбука
+hl.monitor({
     output   = "",
     mode     = "preferred",
     position = "auto",
-    scale    = 1,
+    scale    = "auto",
 })
+pcall(dofile, home .. "/.config/hypr/monitors.lua")
 
 -------------------------------
 ---- ENVIRONMENT VARIABLES ----

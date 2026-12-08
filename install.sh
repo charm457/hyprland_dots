@@ -394,7 +394,7 @@ deploy_configs() {
     cp -f "$SCRIPT_DIR/switch.sh" "$HYPR_DST/switch.sh" 2>/dev/null || true
 
     # 6. Выдача прав на выполнение
-    chmod +x "$HYPR_DST/scripts/"*.sh 2>/dev/null || true
+    chmod +x "$HYPR_DST/scripts/"*.sh "$HYPR_DST/scripts/"*.py 2>/dev/null || true
     chmod +x "$HYPR_DST/sidebar/"*.sh 2>/dev/null || true
     chmod +x "$HYPR_DST/sidebar/sidebar.py" 2>/dev/null || true
     chmod +x "$HYPR_DST/switch.sh" 2>/dev/null || true

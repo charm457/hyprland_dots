@@ -64,7 +64,7 @@ if [[ -d "$REPO_DIR/hypr" && "$(realpath -q "$REPO_DIR/hypr" 2>/dev/null)" != "$
     [[ -d "$REPO_DIR/waybar/themes" ]] && cp -rf "$REPO_DIR/waybar/themes" "$CONFIG_DIR/waybar/" 2>/dev/null || true
     [[ -d "$REPO_DIR/yazi" ]] && cp -rf "$REPO_DIR/yazi/"* "$CONFIG_DIR/yazi/" 2>/dev/null || true
     cp -f "$REPO_DIR/switch.sh" "$CONFIG_DIR/hypr/switch.sh" 2>/dev/null || true
-    chmod +x "$CONFIG_DIR/hypr/scripts/"*.sh "$CONFIG_DIR/hypr/sidebar/"*.sh "$CONFIG_DIR/hypr/sidebar/sidebar.py" "$CONFIG_DIR/hypr/switch.sh" 2>/dev/null || true
+    chmod +x "$CONFIG_DIR/hypr/scripts/"*.sh "$CONFIG_DIR/hypr/scripts/"*.py "$CONFIG_DIR/hypr/sidebar/"*.sh "$CONFIG_DIR/hypr/sidebar/sidebar.py" "$CONFIG_DIR/hypr/switch.sh" 2>/dev/null || true
 fi
 
 # 3. ТОТАЛЬНАЯ замена конфигов из hypr/profiles/<target>
