@@ -103,6 +103,11 @@ init_theme() {
     fi
 
     "$HYPR_DIR/scripts/theme_ctl.sh" set "$cat" "$sub" &>/dev/null || true
+
+    # Если включена пользовательская палитра из Центра Управления — применяем поверх
+    if [[ -f "$CACHE_DIR/custom_theme.json" ]] && grep -q '"enabled": true' "$CACHE_DIR/custom_theme.json" 2>/dev/null; then
+        "$HYPR_DIR/scripts/custom_theme_ctl.sh" apply "$(cat "$CACHE_DIR/custom_theme.json")" &>/dev/null || true
+    fi
 }
 
 # Запуск служб

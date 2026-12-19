@@ -115,8 +115,8 @@
     "clock": {
         "format": "{:%a %b %d  %I:%M %p}",
         "format-alt": "{:%Y-%m-%d  %H:%M:%S}",
-        "tooltip-format": "<tt><small>{calendar}</small></tt>\n\nЛКМ: Настройки мониторов",
-        "on-click": "~/.config/hypr/scripts/monitor_popup_toggle.sh",
+        "tooltip-format": "<tt><small>{calendar}</small></tt>\n\nЛКМ: Центр управления (Календарь, Тема, Мониторы)",
+        "on-click": "~/.config/hypr/scripts/clock_center_toggle.sh",
         "interval": 1
     }
 }
