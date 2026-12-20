@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# clock_center_toggle.sh — Открыть/закрыть полноэкранный Центр Управления из часов
-# Поверх всех окон, но не поверх Waybar, без сдвига открытых окон!
+# clock_center_toggle.sh — Мгновенное открытие/скрытие Центра Управления (SIGUSR1)
 # ==============================================================================
 
 export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
@@ -24,13 +23,21 @@ fi
 if [[ -f "$PID_FILE" ]]; then
     PID=$(cat "$PID_FILE")
     if kill -0 "$PID" 2>/dev/null; then
-        kill "$PID" 2>/dev/null || true
-        rm -f "$PID_FILE"
+        # Если файл скрипта обновился — перезапускаем демон
+        if [[ -f "$SCRIPT" && "$SCRIPT" -nt "$PID_FILE" ]]; then
+            kill -9 "$PID" 2>/dev/null || true
+            rm -f "$PID_FILE"
+            sleep 0.15
+            python3 "$SCRIPT" --show &>> /tmp/clock_center.log &
+            exit 0
+        fi
+        # Мгновенное переключение видимости через SIGUSR1 (<10 мс!)
+        kill -USR1 "$PID"
         exit 0
     fi
     rm -f "$PID_FILE"
 fi
 
 if [[ -f "$SCRIPT" ]]; then
-    python3 "$SCRIPT" &>> /tmp/clock_center.log &
+    python3 "$SCRIPT" --show &>> /tmp/clock_center.log &
 fi

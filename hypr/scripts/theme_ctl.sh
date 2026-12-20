@@ -25,8 +25,6 @@ menu_icon() {
     cur=$(get_current_theme)
     if [[ "$cur" == macos* ]]; then
         echo ""
-    elif [[ "$cur" == cyber* || "$cur" == "cybrcore" ]]; then
-        echo "󰊠"
     elif [[ "$cur" == white* ]]; then
         echo "󰄛"
     else
@@ -118,8 +116,7 @@ case "${1:-get}" in
         echo "Доступные стили:"
         echo "  black  -> solid, stealth, glass"
         echo "  white  -> clean, glass, latte"
-        echo "  macos  -> glass, dark, light"
-        echo "  cyber  -> neon, nord"
+        echo "  macos  -> pitch_dark, glass, dark, light"
         ;;
     *)
         echo "Использование: $0 [set <категория> <подстиль> [--with-wallpaper] | get | menu_icon | list]"

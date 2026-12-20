@@ -158,11 +158,11 @@ hl.bind(mainMod .. " + bracketright", hl.dsp.exec_cmd(home .. "/.config/hypr/scr
 hl.bind(mainMod .. " + bracketleft",  hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/wallpaper_cycle.sh prev"))
 hl.bind(mainMod .. " + ALT + W",      hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/wallpaper_cycle.sh next"))
 
--- Навигация и фокус
+-- Навигация и фокус (Left/Right — окна; в Бесконечном экране Up/Down — масштаб камеры)
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
-hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
+hl.bind(mainMod .. " + up",    hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/smart_arrow.sh up"))
+hl.bind(mainMod .. " + down",  hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/smart_arrow.sh down"))
 
 -- Рабочие столы (1..10)
 for i = 1, 10 do

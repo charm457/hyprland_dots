@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
 clock_center.py — Полноэкранный всплывающий Центр Управления (GtkLayerShell)
-Открывается при клике на время в Waybar:
-- Занимает 100% экрана вплотную под/над Waybar (margin=0 + exclusive_zone=0)
-- Обычные окна под ним НЕ сдвигаются и НЕ меняются
+Работает как фоновый демон (SIGUSR1 -> мгновенное открытие/скрытие за <10 мс!).
+- 100% высоты под/над Waybar, exclusive_zone=0 (окна под ним не двигаются)
 - Вкладки:
-  1. Главная и Календарь
-  2. Тема и Цвета (с встроенной всплывающей палитрой цветов для любого объекта)
-  3. Wi-Fi (полноценное управление сетями через nmcli)
-  4. Bluetooth (полноценное управление устройствами через bluetoothctl)
+  1. Главная и Календарь (живые часы, календарь, системный монитор CPU/RAM/Батарея,
+     быстрые действия, плеер, громкость, аудиовыход, яркость, режимы окон, Waybar)
+  2. Тема и Цвета (Classic / macOS, пресеты + палитра цветов для любого объекта)
+  3. Wi-Fi Сети (nmcli)
+  4. Bluetooth (bluetoothctl)
   5. Мониторы (2 экрана)
-  6. Обои
+  6. Обои (компактная сетка миниатюр)
+  7. Горячие клавиши (с поиском)
 """
 import datetime
 import glob
@@ -55,21 +56,52 @@ QUICK_SWATCHES = [
     "#0a84ff", "#5e5ce6", "#bf5af2", "#88c0d0", "#cba6f7", "#f5c2e7",
 ]
 
+KEYBINDS_DATA = [
+    ("Super + Return", "Терминал Kitty", "Launch Kitty Terminal"),
+    ("Super + Space / D", "Меню приложений (Rofi)", "App Launcher (Rofi)"),
+    ("Super + E", "Менеджер файлов (Smart)", "File Manager (Smart)"),
+    ("Super + Shift + E", "Yazi (TUI проводник)", "Yazi File Manager"),
+    ("Super + P", "Боковая панель (Сайдбар)", "Toggle Sidebar"),
+    ("Клик по часам", "Полноэкранный Центр Управления", "Fullscreen Control Center"),
+    ("Super + Q", "Закрыть активное окно", "Close Active Window"),
+    ("Super + W", "Режим окон: Тайлинг ↔ Свободный", "Cycle Tiling ↔ Floating"),
+    ("Super + V", "Окно: Плавающее / Плитка", "Toggle Float / Tile"),
+    ("Super + F", "Полный экран", "Fullscreen"),
+    ("Super + H / U", "Скрыть окно в фон / Показать", "Hide / Show Scratchpad"),
+    ("Super + Shift + S", "Скриншот области", "Screenshot Area"),
+    ("Print", "Скриншот всего экрана", "Screenshot Fullscreen"),
+    ("Super + Alt + P", "Позиция Waybar", "Cycle Waybar Position"),
+    ("Super + ] / [", "Следующие / предыдущие обои", "Next / Prev Wallpaper"),
+    ("Super + 1..0", "Переключить рабочий стол 1..10", "Switch Workspace 1..10"),
+    ("Super + Shift + 1..0", "Перенести окно на стол 1..10", "Move Window to Workspace"),
+    ("Super + ЛКМ / ПКМ", "Тянуть / менять размер окна", "Drag / Resize Window"),
+]
+
 LOCALES = {
     "ru": {
-        "title": "⚙  ЦЕНТР УПРАВЛЕНИЯ",
+        "title": "✦  ЦЕНТР УПРАВЛЕНИЯ",
         "tab_home": "📅  Главная и Календарь",
         "tab_theme": "🎨  Тема и Цвета",
         "tab_wifi": "󰤨  Wi-Fi Сети",
         "tab_bt": "󰂯  Bluetooth",
         "tab_monitors": "🖥  Мониторы (2 экрана)",
         "tab_wallpapers": "🖼  Обои",
-        "close": "✕  Закрыть (Esc)",
+        "tab_keys": "⌨  Горячие клавиши",
+        "close": "✕  Скрыть (Esc)",
         "lang_btn": "🌐 EN",
-        "calendar_title": "КАЛЕНДАРЬ",
+        "calendar_title": "КАЛЕНДАРЬ И ВРЕМЯ",
+        "sysmon_title": "СОСТОЯНИЕ СИСТЕМЫ",
+        "quick_title": "БЫСТРЫЕ ДЕЙСТВИЯ",
+        "qa_area": "󰹑 Область",
+        "qa_full": " Экран",
+        "qa_files": "󰉋 Файлы",
+        "qa_sleep": "󰤄 Сон",
+        "qa_reboot": "󰜉 Ребут",
+        "qa_power": "⏻ Выкл",
         "modes_title": "РЕЖИМ ОКОН",
-        "mode_tiling": "▦ Тайлинг (Обычный)",
-        "mode_floating": "🪟 Свободный (Плавающий)",
+        "mode_tiling": "▦ Тайлинг",
+        "mode_floating": "∞ Бесконечный",
+        "minimap_toggle": "🗺 Мини-карта (∞)",
         "waybar_title": "ПАНЕЛЬ WAYBAR",
         "wb_top": "⬆ Вверху",
         "wb_bottom": "⬇ Внизу",
@@ -80,15 +112,15 @@ LOCALES = {
         "airplane": "✈ Авиа",
         "power": "󰁹 Эко",
         "music_title": "МЕДИА И ГРОМКОСТЬ",
-        "output_title": "УСТРОЙСТВО ВЫВОДА ЗВУКА",
-        "bright_title": "ЯРКОСТЬ ЭКРАНА",
+        "output_title": "ВЫВОД ЗВУКА",
+        "bright_title": "ЯРКОСТЬ",
         "no_music": "Ничего не играет",
         "profiles_title": "ПРОФИЛЬ ОКРУЖЕНИЯ",
         "presets_title": "ГОТОВЫЕ ПРЕСЕТЫ ТЕМ",
-        "custom_colors_title": "ПОЛНАЯ НАСТРОЙКА ЦВЕТОВ (НАЖМИТЕ НА ЦВЕТ ДЛЯ ПАЛИТРЫ)",
+        "custom_colors_title": "РЕДАКТОР ЦВЕТОВ (НАЖМИТЕ НА ЦВЕТ ДЛЯ ПАЛИТРЫ)",
         "geom_title": "ГЕОМЕТРИЯ И ПРОЗРАЧНОСТЬ ОКОН",
-        "apply_colors": "✔ Применить свои цвета",
-        "reset_colors": "↺ Сбросить к пресету",
+        "apply_colors": "✔ Применить цвета",
+        "reset_colors": "↺ Сбросить",
         "pick_ok": "✔ Выбрать цвет",
         "grp_hypr": "🪟 Окна (Hyprland)",
         "grp_waybar": "📊 Панель Waybar",
@@ -108,8 +140,8 @@ LOCALES = {
         "bt_title": "УПРАВЛЕНИЕ BLUETOOTH",
         "bt_on": "Bluetooth Включён",
         "bt_off": "Bluetooth Выключен",
-        "bt_scan": "↻ Поиск устройств (8с)",
-        "bt_scanning": "Поиск устройств...",
+        "bt_scan": "↻ Поиск (8с)",
+        "bt_scanning": "Поиск...",
         "bt_connect": "Подключить",
         "bt_disconnect": "Отключить",
         "bt_pair": "Сопрячь",
@@ -134,21 +166,32 @@ LOCALES = {
         "refresh": "↻ Обновить",
         "auto": "Авто",
         "wp_empty": "В папке ~/wallpapers пока нет изображений",
+        "keys_search": "Поиск горячих клавиш...",
     },
     "en": {
-        "title": "⚙  CONTROL CENTER",
+        "title": "✦  CONTROL CENTER",
         "tab_home": "📅  Dashboard & Calendar",
-        "tab_theme": "🎨  Theme & Color Editor",
+        "tab_theme": "🎨  Theme & Colors",
         "tab_wifi": "󰤨  Wi-Fi Networks",
         "tab_bt": "󰂯  Bluetooth",
         "tab_monitors": "🖥  Dual Monitors",
         "tab_wallpapers": "🖼  Wallpapers",
-        "close": "✕  Close (Esc)",
+        "tab_keys": "⌨  Keybindings",
+        "close": "✕  Hide (Esc)",
         "lang_btn": "🌐 RU",
-        "calendar_title": "CALENDAR",
+        "calendar_title": "CALENDAR & TIME",
+        "sysmon_title": "SYSTEM STATUS",
+        "quick_title": "QUICK ACTIONS",
+        "qa_area": "󰹑 Area Shot",
+        "qa_full": " Full Shot",
+        "qa_files": "󰉋 Files",
+        "qa_sleep": "󰤄 Sleep",
+        "qa_reboot": "󰜉 Reboot",
+        "qa_power": "⏻ Power Off",
         "modes_title": "WINDOW MODE",
-        "mode_tiling": "▦ Tiling (Default)",
-        "mode_floating": "🪟 Floating (Free)",
+        "mode_tiling": "▦ Tiling",
+        "mode_floating": "∞ Infinite",
+        "minimap_toggle": "🗺 Minimap (∞)",
         "waybar_title": "WAYBAR POSITION",
         "wb_top": "⬆ Top",
         "wb_bottom": "⬇ Bottom",
@@ -160,14 +203,14 @@ LOCALES = {
         "power": "󰁹 Eco",
         "music_title": "MEDIA & VOLUME",
         "output_title": "AUDIO OUTPUT",
-        "bright_title": "DISPLAY BRIGHTNESS",
+        "bright_title": "BRIGHTNESS",
         "no_music": "Nothing Playing",
         "profiles_title": "ENVIRONMENT PROFILE",
         "presets_title": "THEME PRESETS",
         "custom_colors_title": "FULL COLOR EDITOR (CLICK ANY COLOR FOR PALETTE)",
         "geom_title": "WINDOW GEOMETRY & OPACITY",
-        "apply_colors": "✔ Apply Custom Colors",
-        "reset_colors": "↺ Reset to Preset",
+        "apply_colors": "✔ Apply Colors",
+        "reset_colors": "↺ Reset",
         "pick_ok": "✔ Select Color",
         "grp_hypr": "🪟 Hyprland Windows",
         "grp_waybar": "📊 Waybar Panel",
@@ -176,7 +219,7 @@ LOCALES = {
         "wifi_title": "WI-FI NETWORKS",
         "wifi_on": "Wi-Fi Enabled",
         "wifi_off": "Wi-Fi Disabled",
-        "wifi_scan": "↻ Scan Networks",
+        "wifi_scan": "↻ Scan",
         "wifi_scanning": "Scanning...",
         "wifi_connect": "Connect",
         "wifi_disconnect": "Disconnect",
@@ -187,7 +230,7 @@ LOCALES = {
         "bt_title": "BLUETOOTH DEVICES",
         "bt_on": "Bluetooth Enabled",
         "bt_off": "Bluetooth Disabled",
-        "bt_scan": "↻ Scan Devices (8s)",
+        "bt_scan": "↻ Scan (8s)",
         "bt_scanning": "Scanning...",
         "bt_connect": "Connect",
         "bt_disconnect": "Disconnect",
@@ -213,6 +256,7 @@ LOCALES = {
         "refresh": "↻ Refresh",
         "auto": "Auto",
         "wp_empty": "No images found in ~/wallpapers",
+        "keys_search": "Search keybindings...",
     },
 }
 
@@ -227,8 +271,6 @@ STYLE_PRESETS = [
     ("macos", "glass", "💎 macOS Glass"),
     ("macos", "dark", "🌘 macOS Dark"),
     ("macos", "light", "🌖 macOS Light"),
-    ("cyber", "neon", "👾 Cyber Neon"),
-    ("cyber", "nord", "❄ Nord Arctic"),
 ]
 
 COLOR_GROUPS = [
@@ -280,7 +322,7 @@ def run_bg(cmd):
     subprocess.Popen(cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
-def run_out(cmd, timeout=5):
+def run_out(cmd, timeout=4):
     try:
         return subprocess.check_output(cmd, shell=True, stderr=subprocess.DEVNULL, timeout=timeout).decode(errors="ignore").strip()
     except Exception:
@@ -316,6 +358,12 @@ def is_light_preset():
 
 
 def load_custom_theme():
+    p = os.path.join(CACHE_DIR, "custom_theme.json")
+    if os.path.isfile(p):
+        try:
+            return json.load(open(p))
+        except Exception:
+            pass
     out = run_out(f'bash "{script_path("custom_theme_ctl.sh")}" get')
     try:
         return json.loads(out)
@@ -347,6 +395,54 @@ def hex_from_rgba(rgba):
     )
 
 
+def read_sys_stats():
+    """Быстрое чтение CPU, RAM, Battery, Uptime напрямую из /proc и /sys (без субпроцессов)."""
+    cpu_pct = 0.0
+    try:
+        with open("/proc/loadavg") as f:
+            load1 = float(f.read().split()[0])
+        cores = os.cpu_count() or 1
+        cpu_pct = min(100.0, (load1 / cores) * 100.0)
+    except Exception:
+        pass
+
+    ram_pct, ram_txt = 0.0, "—"
+    try:
+        mem = {}
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, v = line.split(":", 1)
+                mem[k.strip()] = int(v.strip().split()[0])
+        total = mem.get("MemTotal", 1)
+        avail = mem.get("MemAvailable", 0)
+        used = max(0, total - avail)
+        ram_pct = (used / total) * 100.0
+        ram_txt = f"{used / 1048576:.1f} / {total / 1048576:.1f} GB"
+    except Exception:
+        pass
+
+    bat_pct, bat_txt = 100.0, "AC"
+    for bdir in glob.glob("/sys/class/power_supply/BAT*"):
+        try:
+            cap = int(open(os.path.join(bdir, "capacity")).read().strip())
+            st = open(os.path.join(bdir, "status")).read().strip()
+            bat_pct = float(cap)
+            bat_txt = f"{cap}% ({st})"
+            break
+        except Exception:
+            pass
+
+    up_txt = "—"
+    try:
+        secs = int(float(open("/proc/uptime").read().split()[0]))
+        h, m = divmod(secs // 60, 60)
+        up_txt = f"{h}h {m}m"
+    except Exception:
+        pass
+
+    return cpu_pct, ram_pct, ram_txt, bat_pct, bat_txt, up_txt
+
+
 def build_css(custom_data):
     if custom_data.get("enabled"):
         bg = custom_data.get("ui_bg", "#0a0a0f")
@@ -357,51 +453,47 @@ def build_css(custom_data):
         acc_fg = contrast_fg(acc)
         muted = "#9999a8" if contrast_fg(bg) == "#ffffff" else "#555566"
     elif is_light_preset():
-        bg, card, fg, acc, acc_fg, brd, muted = "#f5f5f8", "#ffffff", "#111116", "#111116", "#ffffff", "#dcdce4", "#666674"
+        bg, card, fg, acc, acc_fg, brd, muted = "#f2f3f7", "#ffffff", "#111116", "#111116", "#ffffff", "#dcdce6", "#666676"
     else:
-        bg, card, fg, acc, acc_fg, brd, muted = "#09090d", "#13131b", "#f4f4f8", "#ffffff", "#000000", "#252532", "#8a8a9a"
+        bg, card, fg, acc, acc_fg, brd, muted = "#08080c", "#12121a", "#f4f4f8", "#ffffff", "#000000", "#242432", "#88889a"
 
     return f"""
 * {{
     transition: none;
     font-family: "JetBrainsMono Nerd Font", "SF Pro Display", sans-serif;
 }}
-window {{
-    background-color: {bg};
-    color: {fg};
-}}
-.shell-root {{
+window, .shell-root {{
     background-color: {bg};
     color: {fg};
 }}
 .top-header {{
     background-color: {card};
     border-bottom: 1px solid {brd};
-    padding: 10px 18px;
+    padding: 10px 20px;
 }}
 .app-title {{
-    font-size: 15px;
+    font-size: 14px;
     font-weight: bold;
     color: {fg};
-    letter-spacing: 0.8px;
+    letter-spacing: 1px;
 }}
 .live-clock-small {{
-    font-size: 13px;
+    font-size: 12px;
     font-weight: bold;
-    color: {acc};
+    color: {muted};
 }}
 .nav-rail {{
     background-color: {card};
     border-right: 1px solid {brd};
-    padding: 12px 10px;
-    min-width: 230px;
+    padding: 14px 10px;
+    min-width: 226px;
 }}
 .nav-btn {{
     background-color: transparent;
     color: {muted};
     border: 1px solid transparent;
     border-radius: 10px;
-    padding: 11px 12px;
+    padding: 10px 12px;
     font-size: 12px;
     font-weight: bold;
     margin-bottom: 4px;
@@ -432,26 +524,26 @@ window {{
     color: {muted};
     font-size: 10px;
     font-weight: bold;
-    letter-spacing: 1px;
-    margin-bottom: 6px;
+    letter-spacing: 1.1px;
+    margin-bottom: 4px;
 }}
 .big-clock {{
-    font-size: 52px;
+    font-size: 48px;
     font-weight: bold;
     color: {fg};
 }}
 .big-date {{
-    font-size: 15px;
+    font-size: 13px;
     color: {muted};
-    margin-bottom: 10px;
+    margin-bottom: 6px;
 }}
 calendar {{
     background-color: {bg};
     color: {fg};
     border: 1px solid {brd};
     border-radius: 10px;
-    padding: 8px;
-    font-size: 13px;
+    padding: 6px;
+    font-size: 12px;
 }}
 calendar:selected {{
     background-color: {acc};
@@ -467,7 +559,7 @@ calendar.header {{
     color: {fg};
     border: 1px solid {brd};
     border-radius: 9px;
-    padding: 7px 12px;
+    padding: 7px 10px;
     font-size: 11px;
     font-weight: bold;
 }}
@@ -484,12 +576,32 @@ calendar.header {{
     color: {acc_fg};
     border: none;
     border-radius: 10px;
-    padding: 8px 16px;
-    font-size: 12px;
+    padding: 8px 14px;
+    font-size: 11px;
     font-weight: bold;
 }}
 .primary-btn:hover {{
     opacity: 0.88;
+}}
+.key-pill {{
+    background-color: {card};
+    color: {acc};
+    border: 1px solid {brd};
+    border-radius: 7px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: bold;
+}}
+progressbar trough {{
+    background-color: {bg};
+    border: 1px solid {brd};
+    border-radius: 5px;
+    min-height: 7px;
+}}
+progressbar progress {{
+    background-color: {acc};
+    border-radius: 5px;
+    min-height: 7px;
 }}
 .color-row-lbl {{
     color: {fg};
@@ -568,6 +680,7 @@ scale slider {{
 
 class ClockControlCenter:
     def __init__(self):
+        self.visible = False
         self.lang = get_lang()
         self.t = LOCALES[self.lang]
         self.custom_theme = load_custom_theme()
@@ -582,15 +695,15 @@ class ClockControlCenter:
         self.mon_ext_scale_btns = {}
         self.mon_lap_scale_btns = {}
         self.wp_btns = []
+        self._wp_loaded = False
 
         self.window = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
         self.window.set_title("clock-control-center")
         self.window.connect("destroy", self._quit)
         self.window.connect("key-press-event", self._on_key)
 
-        # LayerShell: TOP + exclusive_zone=0 + margin=0 со всех сторон ->
-        # Hyprland сам отдаёт Waybar его полосу, а наше окно растягивает ровно на 100% оставшегося экрана
-        # без лишнего зазора сверху и без сдвига обычных окон!
+        # LayerShell: TOP + exclusive_zone=0 + margin=0 ->
+        # Hyprland сам оставляет Waybar его полосу, а панель раскрывается на 100% экрана без сдвига окон!
         GtkLayerShell.init_for_window(self.window)
         GtkLayerShell.set_layer(self.window, GtkLayerShell.Layer.TOP)
         GtkLayerShell.set_namespace(self.window, "clock-control-center")
@@ -601,7 +714,6 @@ class ClockControlCenter:
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.BOTTOM, True)
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.LEFT, True)
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.RIGHT, True)
-
         GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.TOP, 0)
         GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.BOTTOM, 0)
         GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.LEFT, 0)
@@ -614,15 +726,30 @@ class ClockControlCenter:
         self._apply_css()
 
         self._build_ui()
-        self.window.show_all()
         GLib.timeout_add(1000, self._tick_clock)
 
     def _apply_css(self):
         self.css_provider.load_from_data(build_css(self.custom_theme).encode())
 
+    def toggle(self):
+        GLib.idle_add(self._do_toggle)
+
+    def _do_toggle(self):
+        if self.visible:
+            self.window.hide()
+            self.visible = False
+        else:
+            self.custom_theme = load_custom_theme()
+            self._apply_css()
+            self.window.show_all()
+            self.visible = True
+            self._refresh_home_async()
+        return False
+
     def _on_key(self, _, event):
         if event.keyval == Gdk.KEY_Escape:
-            self._quit()
+            self.window.hide()
+            self.visible = False
 
     def _quit(self, *_):
         try:
@@ -633,21 +760,69 @@ class ClockControlCenter:
         Gtk.main_quit()
 
     def _tick_clock(self):
+        if not self.visible:
+            return True
         now = datetime.datetime.now()
-        if hasattr(self, "big_clock_lbl"):
-            self.big_clock_lbl.set_text(now.strftime("%H:%M:%S"))
-        if hasattr(self, "big_date_lbl"):
-            self.big_date_lbl.set_text(now.strftime("%A, %d %B %Y"))
-        if hasattr(self, "hdr_clock_lbl"):
-            self.hdr_clock_lbl.set_text(now.strftime("%H:%M  •  %d.%m.%Y"))
+        self.big_clock_lbl.set_text(now.strftime("%H:%M:%S"))
+        self.big_date_lbl.set_text(now.strftime("%A, %d %B %Y"))
+        self.hdr_clock_lbl.set_text(now.strftime("%H:%M  •  %d.%m.%Y"))
+        cpu, ram_p, ram_t, bat_p, bat_t, up = read_sys_stats()
+        self.cpu_bar.set_fraction(cpu / 100.0)
+        self.cpu_lbl.set_text(f"CPU  {int(cpu)}%")
+        self.ram_bar.set_fraction(ram_p / 100.0)
+        self.ram_lbl.set_text(f"RAM  {ram_t}")
+        self.bat_bar.set_fraction(bat_p / 100.0)
+        self.bat_lbl.set_text(f"BAT  {bat_t}  •  ↑ {up}")
         return True
+
+    def _refresh_home_async(self):
+        def _w():
+            track = run_out("playerctl metadata title") or self.t["no_music"]
+            try:
+                vol = int(run_out(f'bash "{script_path("audio_output.sh")}" volume'))
+            except Exception:
+                vol = 50
+            b_m = re.search(r"(\d+)%", run_out("brightnessctl -m"))
+            bright = int(b_m.group(1)) if b_m else 70
+            try:
+                sinks = json.loads(run_out(f'bash "{script_path("audio_output.sh")}" list') or "[]")
+            except Exception:
+                sinks = []
+            def_sink = run_out(f'bash "{script_path("audio_output.sh")}" default')
+            GLib.idle_add(self._apply_home_state, track, vol, bright, sinks, def_sink)
+
+        threading.Thread(target=_w, daemon=True).start()
+
+    def _apply_home_state(self, track, vol, bright, sinks, def_sink):
+        self.track_lbl.set_text(track[:38])
+        if not self.vol_scale.has_grab():
+            self.vol_scale.set_value(vol)
+            self.vol_lbl.set_text(f"{vol}%")
+        if not self.bright_scale.has_grab():
+            self.bright_scale.set_value(bright)
+            self.bright_lbl.set_text(f"{bright}%")
+        if sinks:
+            self.sink_combo.handler_block_by_func(self._on_sink_change)
+            self.sink_combo.remove_all()
+            act_i = 0
+            for i, s in enumerate(sinks):
+                self.sink_combo.append(s.get("name", ""), s.get("desc", s.get("name", ""))[:40])
+                if s.get("name") == def_sink:
+                    act_i = i
+            self.sink_combo.set_active(act_i)
+            self.sink_combo.handler_unblock_by_func(self._on_sink_change)
+        return False
+
+    def _on_sink_change(self, cb):
+        sid = cb.get_active_id()
+        if sid:
+            run_bg(f'bash "{script_path("audio_output.sh")}" set "{sid}"')
 
     def _build_ui(self):
         t = self.t
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         root.get_style_context().add_class("shell-root")
 
-        # Верхняя шапка
         hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         hdr.get_style_context().add_class("top-header")
 
@@ -666,11 +841,10 @@ class ClockControlCenter:
 
         btn_close = Gtk.Button(label=t["close"])
         btn_close.get_style_context().add_class("act-btn")
-        btn_close.connect("clicked", self._quit)
+        btn_close.connect("clicked", lambda _: (self.window.hide(), setattr(self, "visible", False)))
         hdr.pack_end(btn_close, False, False, 0)
         root.pack_start(hdr, False, False, 0)
 
-        # Основное тело: левая навигация + Gtk.Stack
         body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
 
         nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -678,7 +852,7 @@ class ClockControlCenter:
 
         self.stack = Gtk.Stack()
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-        self.stack.set_transition_duration(120)
+        self.stack.set_transition_duration(90)
 
         pages = [
             ("home", t["tab_home"], self._page_home()),
@@ -687,6 +861,7 @@ class ClockControlCenter:
             ("bt", t["tab_bt"], self._page_bt()),
             ("monitors", t["tab_monitors"], self._page_monitors()),
             ("wallpapers", t["tab_wallpapers"], self._page_wallpapers()),
+            ("keys", t["tab_keys"], self._page_keys()),
         ]
         for key, label, widget in pages:
             self.stack.add_named(widget, key)
@@ -715,6 +890,10 @@ class ClockControlCenter:
             self._wifi_refresh(rescan=False)
         elif key == "bt":
             self._bt_refresh()
+        elif key == "monitors":
+            self._refresh_monitors_ui(None)
+        elif key == "wallpapers" and not self._wp_loaded:
+            self._populate_wallpapers()
 
     def _on_toggle_lang(self, _):
         new_l = "en" if self.lang == "ru" else "ru"
@@ -749,7 +928,6 @@ class ClockControlCenter:
         chooser.set_rgba(rgba_from_hex(entry.get_text().strip()))
         vbox.pack_start(chooser, True, True, 0)
 
-        # Быстрые цвета (swatches)
         sw_fb = Gtk.FlowBox()
         sw_fb.set_selection_mode(Gtk.SelectionMode.NONE)
         sw_fb.set_min_children_per_line(9)
@@ -786,13 +964,14 @@ class ClockControlCenter:
         sw = Gtk.ScrolledWindow()
         sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
-        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        grid.set_border_width(18)
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        grid.set_border_width(16)
         grid.set_homogeneous(True)
 
-        # Левая колонка: Часы + Календарь на всю высоту
+        # Левая колонка: Часы + Календарь + Системный монитор
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        cal_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+
+        cal_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         cal_card.get_style_context().add_class("card")
         cal_card.pack_start(self._sec_lbl(t["calendar_title"]), False, False, 0)
 
@@ -805,19 +984,60 @@ class ClockControlCenter:
         self.big_date_lbl.get_style_context().add_class("big-date")
         cal_card.pack_start(self.big_date_lbl, False, False, 0)
 
-        cal = Gtk.Calendar()
-        cal_card.pack_start(cal, True, True, 0)
+        cal_card.pack_start(Gtk.Calendar(), True, True, 0)
         left.pack_start(cal_card, True, True, 0)
+
+        # Карточка системного монитора
+        mon_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        mon_card.get_style_context().add_class("card")
+        mon_card.pack_start(self._sec_lbl(t["sysmon_title"]), False, False, 0)
+
+        self.cpu_lbl = Gtk.Label(label="CPU", xalign=0)
+        self.cpu_bar = Gtk.ProgressBar()
+        self.ram_lbl = Gtk.Label(label="RAM", xalign=0)
+        self.ram_bar = Gtk.ProgressBar()
+        self.bat_lbl = Gtk.Label(label="BAT", xalign=0)
+        self.bat_bar = Gtk.ProgressBar()
+        for l, b in [(self.cpu_lbl, self.cpu_bar), (self.ram_lbl, self.ram_bar), (self.bat_lbl, self.bat_bar)]:
+            l.get_style_context().add_class("badge-muted")
+            mon_card.pack_start(l, False, False, 0)
+            mon_card.pack_start(b, False, False, 0)
+        left.pack_start(mon_card, False, False, 0)
+
         grid.pack_start(left, True, True, 0)
 
-        # Правая колонка: Полные системные настройки
+        # Правая колонка: Быстрые действия + Система + Медиа/Звук/Яркость
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
 
-        c1 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        # Быстрые действия
+        qa_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        qa_card.get_style_context().add_class("card")
+        qa_card.pack_start(self._sec_lbl(t["quick_title"]), False, False, 0)
+        qa_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        qa_row.set_homogeneous(True)
+        for lbl, cmd in [
+            (t["qa_area"], f'bash "{script_path("screenshot.sh")}" area'),
+            (t["qa_full"], f'bash "{script_path("screenshot.sh")}" full'),
+            (t["qa_files"], f'bash "{script_path("file_manager.sh")}"'),
+            (t["qa_sleep"], "systemctl suspend"),
+            (t["qa_reboot"], "systemctl reboot"),
+            (t["qa_power"], "systemctl poweroff"),
+        ]:
+            b = Gtk.Button(label=lbl)
+            b.get_style_context().add_class("act-btn")
+            b.connect("clicked", lambda _, c=cmd: (self.window.hide(), setattr(self, "visible", False), run_bg(c)))
+            qa_row.pack_start(b, True, True, 0)
+        qa_card.pack_start(qa_row, False, False, 0)
+        right.pack_start(qa_card, False, False, 0)
+
+        # Режим окон + Waybar + Связь
+        c1 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         c1.get_style_context().add_class("card")
         c1.pack_start(self._sec_lbl(t["modes_title"]), False, False, 0)
 
         cur_mode = open(MODE_FILE).read().strip() if os.path.isfile(MODE_FILE) else "tiling"
+        if cur_mode in ("infinite", "free", "windows"):
+            cur_mode = "floating"
         m_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         m_row.set_homogeneous(True)
         for mk, ml in [("tiling", t["mode_tiling"]), ("floating", t["mode_floating"])]:
@@ -828,6 +1048,20 @@ class ClockControlCenter:
             b.connect("clicked", self._on_win_mode, mk)
             self.mode_btns[mk] = b
             m_row.pack_start(b, True, True, 0)
+
+        mm_cfg_path = os.path.join(CACHE_DIR, "infinite_canvas.json")
+        mm_on = False
+        if os.path.isfile(mm_cfg_path):
+            try:
+                mm_on = bool(json.load(open(mm_cfg_path)).get("show_minimap", False))
+            except Exception:
+                pass
+        self.minimap_btn = Gtk.Button(label=t["minimap_toggle"])
+        self.minimap_btn.get_style_context().add_class("act-btn")
+        if mm_on:
+            self.minimap_btn.get_style_context().add_class("active")
+        self.minimap_btn.connect("clicked", self._on_toggle_minimap)
+        m_row.pack_start(self.minimap_btn, True, True, 0)
         c1.pack_start(m_row, False, False, 0)
 
         c1.pack_start(self._sec_lbl(t["waybar_title"]), False, False, 0)
@@ -847,46 +1081,36 @@ class ClockControlCenter:
         c1.pack_start(self._sec_lbl(t["wireless_title"]), False, False, 0)
         w_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         w_row.set_homogeneous(True)
-        wifi_on = "Soft blocked: no" in run_out("rfkill list wifi")
-        bt_on = "Soft blocked: no" in run_out("rfkill list bluetooth")
-        eco_on = run_out("powerprofilesctl get") == "power-saver"
-
         b_wf = Gtk.Button(label=t["wifi"] + " ▸")
         b_wf.get_style_context().add_class("act-btn")
-        if wifi_on:
-            b_wf.get_style_context().add_class("active")
         b_wf.connect("clicked", lambda _: self._switch_tab(None, "wifi"))
         w_row.pack_start(b_wf, True, True, 0)
 
         b_bt = Gtk.Button(label=t["bt"] + " ▸")
         b_bt.get_style_context().add_class("act-btn")
-        if bt_on:
-            b_bt.get_style_context().add_class("active")
         b_bt.connect("clicked", lambda _: self._switch_tab(None, "bt"))
         w_row.pack_start(b_bt, True, True, 0)
 
-        for wl, is_on, cmd in [
-            (t["airplane"], (not wifi_on and not bt_on), "rfkill unblock all" if (not wifi_on and not bt_on) else "rfkill block all"),
-            (t["power"], eco_on, "powerprofilesctl set balanced" if eco_on else "powerprofilesctl set power-saver"),
-        ]:
-            b = Gtk.Button(label=wl)
-            b.get_style_context().add_class("act-btn")
-            if is_on:
-                b.get_style_context().add_class("active")
-            b.connect("clicked", lambda btn, c=cmd: (btn.get_style_context().add_class("active") if not btn.get_style_context().has_class("active") else btn.get_style_context().remove_class("active"), run_bg(c)))
-            w_row.pack_start(b, True, True, 0)
+        b_air = Gtk.Button(label=t["airplane"])
+        b_air.get_style_context().add_class("act-btn")
+        b_air.connect("clicked", lambda btn: run_bg("rfkill unblock all" if btn.get_style_context().has_class("active") else "rfkill block all"))
+        w_row.pack_start(b_air, True, True, 0)
+
+        b_eco = Gtk.Button(label=t["power"])
+        b_eco.get_style_context().add_class("act-btn")
+        b_eco.connect("clicked", lambda btn: run_bg("powerprofilesctl set balanced" if btn.get_style_context().has_class("active") else "powerprofilesctl set power-saver"))
+        w_row.pack_start(b_eco, True, True, 0)
         c1.pack_start(w_row, False, False, 0)
         right.pack_start(c1, True, True, 0)
 
-        # Карточка 2: Медиа, Громкость, Аудиовыход и Яркость
-        c2 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        # Медиа, Громкость, Аудиовыход, Яркость
+        c2 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         c2.get_style_context().add_class("card")
         c2.pack_start(self._sec_lbl(t["music_title"]), False, False, 0)
 
-        track = run_out("playerctl metadata title") or t["no_music"]
         m_top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        m_lbl = Gtk.Label(label=track[:38], xalign=0)
-        m_top.pack_start(m_lbl, True, True, 0)
+        self.track_lbl = Gtk.Label(label=t["no_music"], xalign=0)
+        m_top.pack_start(self.track_lbl, True, True, 0)
         for ico, cmd in [("⏮", "playerctl previous"), ("⏯", "playerctl play-pause"), ("⏭", "playerctl next")]:
             b = Gtk.Button(label=ico)
             b.get_style_context().add_class("act-btn")
@@ -894,53 +1118,33 @@ class ClockControlCenter:
             m_top.pack_start(b, False, False, 0)
         c2.pack_start(m_top, False, False, 0)
 
-        try:
-            cur_vol = int(run_out(f'bash "{script_path("audio_output.sh")}" volume'))
-        except Exception:
-            cur_vol = 50
         v_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         v_btn = Gtk.Button(label="󰕾")
         v_btn.get_style_context().add_class("act-btn")
         v_btn.connect("clicked", lambda _: run_bg(f'bash "{script_path("audio_output.sh")}" mute'))
         v_row.pack_start(v_btn, False, False, 0)
-        v_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
-        v_scale.set_value(cur_vol)
-        v_scale.set_draw_value(False)
-        v_lbl = Gtk.Label(label=f"{cur_vol}%")
-        v_scale.connect("value-changed", lambda s: (v_lbl.set_text(f"{int(s.get_value())}%"), run_bg(f'bash "{script_path("audio_output.sh")}" set_vol {int(s.get_value())}')))
-        v_row.pack_start(v_scale, True, True, 0)
-        v_row.pack_end(v_lbl, False, False, 0)
+        self.vol_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
+        self.vol_scale.set_draw_value(False)
+        self.vol_lbl = Gtk.Label(label="50%")
+        self.vol_scale.connect("value-changed", lambda s: (self.vol_lbl.set_text(f"{int(s.get_value())}%"), run_bg(f'bash "{script_path("audio_output.sh")}" set_vol {int(s.get_value())}')))
+        v_row.pack_start(self.vol_scale, True, True, 0)
+        v_row.pack_end(self.vol_lbl, False, False, 0)
         c2.pack_start(v_row, False, False, 0)
 
         c2.pack_start(self._sec_lbl(t["output_title"]), False, False, 0)
-        combo = Gtk.ComboBoxText()
-        try:
-            sinks = json.loads(run_out(f'bash "{script_path("audio_output.sh")}" list') or "[]")
-        except Exception:
-            sinks = []
-        def_sink = run_out(f'bash "{script_path("audio_output.sh")}" default')
-        act_i = 0
-        for i, s in enumerate(sinks):
-            combo.append(s.get("name", ""), s.get("desc", s.get("name", ""))[:42])
-            if s.get("name") == def_sink:
-                act_i = i
-        if sinks:
-            combo.set_active(act_i)
-        combo.connect("changed", lambda cb: run_bg(f'bash "{script_path("audio_output.sh")}" set "{cb.get_active_id()}"') if cb.get_active_id() else None)
-        c2.pack_start(combo, False, False, 0)
+        self.sink_combo = Gtk.ComboBoxText()
+        self.sink_combo.connect("changed", self._on_sink_change)
+        c2.pack_start(self.sink_combo, False, False, 0)
 
         c2.pack_start(self._sec_lbl(t["bright_title"]), False, False, 0)
-        b_match = re.search(r"(\d+)%", run_out("brightnessctl -m"))
-        cur_b = int(b_match.group(1)) if b_match else 70
         b_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         b_row.pack_start(Gtk.Label(label="☀"), False, False, 0)
-        b_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 5, 100, 2)
-        b_scale.set_value(cur_b)
-        b_scale.set_draw_value(False)
-        b_lbl = Gtk.Label(label=f"{cur_b}%")
-        b_scale.connect("value-changed", lambda s: (b_lbl.set_text(f"{int(s.get_value())}%"), run_bg(f"brightnessctl set {int(s.get_value())}%")))
-        b_row.pack_start(b_scale, True, True, 0)
-        b_row.pack_end(b_lbl, False, False, 0)
+        self.bright_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 5, 100, 2)
+        self.bright_scale.set_draw_value(False)
+        self.bright_lbl = Gtk.Label(label="70%")
+        self.bright_scale.connect("value-changed", lambda s: (self.bright_lbl.set_text(f"{int(s.get_value())}%"), run_bg(f"brightnessctl set {int(s.get_value())}%")))
+        b_row.pack_start(self.bright_scale, True, True, 0)
+        b_row.pack_end(self.bright_lbl, False, False, 0)
         c2.pack_start(b_row, False, False, 0)
 
         right.pack_start(c2, True, True, 0)
@@ -955,20 +1159,45 @@ class ClockControlCenter:
         btn.get_style_context().add_class("active")
         run_bg(f'bash "{script_path("window_mode.sh")}" {mk}')
 
+    def _on_toggle_minimap(self, btn):
+        cfg_path = os.path.join(CACHE_DIR, "infinite_canvas.json")
+        cmd_path = os.path.join(CACHE_DIR, "infinite_canvas.cmd")
+        pid_path = os.path.join(CACHE_DIR, "infinite_canvas.pid")
+        cfg = {"show_minimap": False}
+        if os.path.isfile(cfg_path):
+            try:
+                cfg.update(json.load(open(cfg_path)))
+            except Exception:
+                pass
+        cfg["show_minimap"] = not bool(cfg.get("show_minimap", False))
+        with open(cfg_path, "w") as f:
+            json.dump(cfg, f)
+        if cfg["show_minimap"]:
+            btn.get_style_context().add_class("active")
+        else:
+            btn.get_style_context().remove_class("active")
+        if os.path.isfile(pid_path):
+            try:
+                pid = int(open(pid_path).read().strip())
+                open(cmd_path, "w").write("reload_cfg")
+                os.kill(pid, signal.SIGUSR1)
+            except Exception:
+                pass
+
     def _on_wb_pos(self, btn, pk):
         for b in self.pos_btns.values():
             b.get_style_context().remove_class("active")
         btn.get_style_context().add_class("active")
         run_bg(f'bash "{script_path("waybar_position.sh")}" {pk}')
 
-    # ─── Вкладка 2: Полноценный редактор темы и палитра цветов ───────────────
+    # ─── Вкладка 2: Тема и Цвета (только Classic / macOS + Палитра) ──────────
     def _page_theme(self):
         t = self.t
         sw = Gtk.ScrolledWindow()
         sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.set_border_width(18)
+        box.set_border_width(16)
 
         top_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         top_card.get_style_context().add_class("card")
@@ -977,7 +1206,7 @@ class ClockControlCenter:
         cur_prof = open(PROFILE_FILE).read().strip() if os.path.isfile(PROFILE_FILE) else "main"
         p_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         p_row.set_homogeneous(True)
-        for pk, pl in [("main", "💻 Classic (Main)"), ("cybrdots", "⚡ Cyberpunk (Cybrdots)"), ("macos", "🍎 macOS (Glass)")]:
+        for pk, pl in [("main", "💻 Classic (Main)"), ("macos", "🍎 macOS (Glass)")]:
             b = Gtk.Button(label=pl)
             b.get_style_context().add_class("act-btn")
             if pk == cur_prof:
@@ -991,8 +1220,8 @@ class ClockControlCenter:
         cur_th = open(THEME_FILE).read().strip() if os.path.isfile(THEME_FILE) else "black_solid"
         fb = Gtk.FlowBox()
         fb.set_selection_mode(Gtk.SelectionMode.NONE)
-        fb.set_min_children_per_line(4)
-        fb.set_max_children_per_line(6)
+        fb.set_min_children_per_line(5)
+        fb.set_max_children_per_line(5)
         fb.set_row_spacing(6)
         fb.set_column_spacing(6)
         for cat, sub, lbl in STYLE_PRESETS:
@@ -1139,11 +1368,11 @@ class ClockControlCenter:
         self.custom_theme["enabled"] = False
         GLib.timeout_add(250, lambda: (self._apply_css(), False)[1])
 
-    # ─── Вкладка 3: Полноценные настройки Wi-Fi (nmcli) ──────────────────────
+    # ─── Вкладка 3: Wi-Fi (nmcli) ────────────────────────────────────────────
     def _page_wifi(self):
         t = self.t
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        root.set_border_width(18)
+        root.set_border_width(16)
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.get_style_context().add_class("card")
@@ -1166,7 +1395,6 @@ class ClockControlCenter:
         self.wifi_status_lbl.get_style_context().add_class("badge-muted")
         card.pack_start(self.wifi_status_lbl, False, False, 0)
 
-        # Встроенная панель ввода пароля (появляется при выборе защищённой сети)
         self.wifi_pass_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.wifi_pass_lbl = Gtk.Label(label="", xalign=0)
         self.wifi_pass_entry = Gtk.Entry()
@@ -1194,8 +1422,7 @@ class ClockControlCenter:
 
     def _wifi_toggle_power(self, _):
         state = run_out("LC_ALL=C nmcli radio wifi")
-        new_st = "off" if state == "enabled" else "on"
-        run_out(f"LC_ALL=C nmcli radio wifi {new_st}")
+        run_out(f"LC_ALL=C nmcli radio wifi {'off' if state == 'enabled' else 'on'}")
         self._wifi_refresh(rescan=False)
 
     def _wifi_refresh(self, rescan=False):
@@ -1210,26 +1437,24 @@ class ClockControlCenter:
                 run_out("LC_ALL=C nmcli dev wifi rescan", timeout=8)
             raw = run_out("LC_ALL=C nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY dev wifi list", timeout=6) if enabled else ""
             saved_raw = run_out("LC_ALL=C nmcli -t -f NAME,TYPE connection show", timeout=4)
-            saved_set = set()
-            for line in saved_raw.splitlines():
-                parts = line.rsplit(":", 1)
-                if len(parts) == 2 and "wireless" in parts[1]:
-                    saved_set.add(parts[0])
+            saved_set = {l.rsplit(":", 1)[0] for l in saved_raw.splitlines() if ":" in l and "wireless" in l.rsplit(":", 1)[1]}
             ip_out = run_out("LC_ALL=C nmcli -t -f IP4.ADDRESS dev show | head -n 1")
-            nets = []
-            seen = set()
+            nets, seen = [], set()
             for line in raw.splitlines():
                 parts = line.split(":")
                 if len(parts) < 4:
                     continue
-                active = parts[0] == "yes"
                 ssid = parts[1].strip()
                 if not ssid or ssid in seen:
                     continue
                 seen.add(ssid)
-                sig = int(parts[2]) if parts[2].isdigit() else 0
-                sec = parts[3].strip()
-                nets.append({"active": active, "ssid": ssid, "signal": sig, "sec": sec, "saved": ssid in saved_set})
+                nets.append({
+                    "active": parts[0] == "yes",
+                    "ssid": ssid,
+                    "signal": int(parts[2]) if parts[2].isdigit() else 0,
+                    "sec": parts[3].strip(),
+                    "saved": ssid in saved_set,
+                })
             nets.sort(key=lambda x: (not x["active"], -x["signal"]))
             GLib.idle_add(self._wifi_render, enabled, nets, ip_out)
 
@@ -1253,10 +1478,7 @@ class ClockControlCenter:
             return False
 
         act = next((n for n in nets if n["active"]), None)
-        if act:
-            self.wifi_status_lbl.set_text(f"{t['wifi_connected']}: {act['ssid']} ({act['signal']}%)  {ip_out}")
-        else:
-            self.wifi_status_lbl.set_text("")
+        self.wifi_status_lbl.set_text(f"{t['wifi_connected']}: {act['ssid']} ({act['signal']}%)  {ip_out}" if act else "")
 
         if not nets:
             self.wifi_list_box.pack_start(Gtk.Label(label=t["wifi_none"]), False, False, 8)
@@ -1266,18 +1488,15 @@ class ClockControlCenter:
         for n in nets:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             row.get_style_context().add_class("list-row")
-
             lock = "🔒 " if n["sec"] and n["sec"] != "--" else ""
             sig = n["signal"]
             bars = "󰤨" if sig >= 75 else ("󰤥" if sig >= 50 else ("󰤢" if sig >= 25 else "󰤟"))
-            lbl = Gtk.Label(label=f"{bars}  {lock}{n['ssid']}  ({sig}%)", xalign=0)
-            row.pack_start(lbl, True, True, 0)
+            row.pack_start(Gtk.Label(label=f"{bars}  {lock}{n['ssid']}  ({sig}%)", xalign=0), True, True, 0)
 
             if n["active"]:
                 b_ok = Gtk.Label(label=t["wifi_connected"])
                 b_ok.get_style_context().add_class("badge-ok")
                 row.pack_start(b_ok, False, False, 6)
-
                 b_dis = Gtk.Button(label=t["wifi_disconnect"])
                 b_dis.get_style_context().add_class("act-btn")
                 b_dis.connect("clicked", self._wifi_disconnect, n["ssid"])
@@ -1304,12 +1523,7 @@ class ClockControlCenter:
         if net["saved"] or not net["sec"] or net["sec"] == "--":
             self.wifi_pass_box.hide()
             self.wifi_status_lbl.set_text(f"Подключение к {ssid}...")
-
-            def _w():
-                run_out(f'LC_ALL=C nmcli connection up "{ssid}" || LC_ALL=C nmcli dev wifi connect "{ssid}"', timeout=15)
-                GLib.idle_add(self._wifi_refresh, False)
-
-            threading.Thread(target=_w, daemon=True).start()
+            threading.Thread(target=lambda: (run_out(f'LC_ALL=C nmcli connection up "{ssid}" || LC_ALL=C nmcli dev wifi connect "{ssid}"', timeout=15), GLib.idle_add(self._wifi_refresh, False)), daemon=True).start()
         else:
             self._wifi_target_ssid = ssid
             self.wifi_pass_lbl.set_text(f"🔑 {ssid}:")
@@ -1324,32 +1538,19 @@ class ClockControlCenter:
             return
         self.wifi_pass_box.hide()
         self.wifi_status_lbl.set_text(f"Подключение к {ssid}...")
-
-        def _w():
-            subprocess.run(["nmcli", "dev", "wifi", "connect", ssid, "password", pwd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
-            GLib.idle_add(self._wifi_refresh, False)
-
-        threading.Thread(target=_w, daemon=True).start()
+        threading.Thread(target=lambda: (subprocess.run(["nmcli", "dev", "wifi", "connect", ssid, "password", pwd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15), GLib.idle_add(self._wifi_refresh, False)), daemon=True).start()
 
     def _wifi_disconnect(self, _, ssid):
-        def _w():
-            subprocess.run(["nmcli", "connection", "down", ssid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
-            GLib.idle_add(self._wifi_refresh, False)
-
-        threading.Thread(target=_w, daemon=True).start()
+        threading.Thread(target=lambda: (subprocess.run(["nmcli", "connection", "down", ssid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8), GLib.idle_add(self._wifi_refresh, False)), daemon=True).start()
 
     def _wifi_forget(self, _, ssid):
-        def _w():
-            subprocess.run(["nmcli", "connection", "delete", ssid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
-            GLib.idle_add(self._wifi_refresh, False)
+        threading.Thread(target=lambda: (subprocess.run(["nmcli", "connection", "delete", ssid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8), GLib.idle_add(self._wifi_refresh, False)), daemon=True).start()
 
-        threading.Thread(target=_w, daemon=True).start()
-
-    # ─── Вкладка 4: Полноценные настройки Bluetooth (bluetoothctl) ───────────
+    # ─── Вкладка 4: Bluetooth (bluetoothctl) ─────────────────────────────────
     def _page_bt(self):
         t = self.t
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        root.set_border_width(18)
+        root.set_border_width(16)
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.get_style_context().add_class("card")
@@ -1383,29 +1584,20 @@ class ClockControlCenter:
 
     def _bt_toggle_power(self, _):
         powered = "Powered: yes" in run_out("bluetoothctl show")
-        if powered:
-            run_out("bluetoothctl power off")
-        else:
-            run_out("rfkill unblock bluetooth; bluetoothctl power on")
+        run_out("bluetoothctl power off" if powered else "rfkill unblock bluetooth; bluetoothctl power on")
         self._bt_refresh()
 
     def _bt_scan(self, _):
         self.bt_scan_btn.set_label(self.t["bt_scanning"])
         self.bt_scan_btn.set_sensitive(False)
-
-        def _w():
-            run_out("bluetoothctl --timeout 8 scan on", timeout=11)
-            GLib.idle_add(self._bt_refresh)
-
-        threading.Thread(target=_w, daemon=True).start()
+        threading.Thread(target=lambda: (run_out("bluetoothctl --timeout 8 scan on", timeout=11), GLib.idle_add(self._bt_refresh)), daemon=True).start()
 
     def _bt_refresh(self):
         def _w():
             powered = "Powered: yes" in run_out("bluetoothctl show")
             devs = []
             if powered:
-                raw = run_out("bluetoothctl devices")
-                for line in raw.splitlines():
+                for line in run_out("bluetoothctl devices").splitlines():
                     m = re.match(r"Device\s+([0-9A-Fa-f:]{17})\s+(.*)", line.strip())
                     if not m:
                         continue
@@ -1438,7 +1630,6 @@ class ClockControlCenter:
             return False
 
         self.bt_status_lbl.set_text(f"{len(devs)} устройств" if self.lang == "ru" else f"{len(devs)} devices")
-
         if not devs:
             self.bt_list_box.pack_start(Gtk.Label(label=t["bt_none"]), False, False, 8)
             self.bt_list_box.show_all()
@@ -1447,10 +1638,7 @@ class ClockControlCenter:
         for d in devs:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             row.get_style_context().add_class("list-row")
-
-            lbl = Gtk.Label(label=f"{d['icon']}  {d['name']}  ({d['mac']})", xalign=0)
-            row.pack_start(lbl, True, True, 0)
-
+            row.pack_start(Gtk.Label(label=f"{d['icon']}  {d['name']}  ({d['mac']})", xalign=0), True, True, 0)
             badge = Gtk.Label(label=t["bt_connected"] if d["connected"] else (t["bt_paired"] if d["paired"] else t["bt_new"]))
             badge.get_style_context().add_class("badge-ok" if d["connected"] else "badge-muted")
             row.pack_start(badge, False, False, 6)
@@ -1484,15 +1672,8 @@ class ClockControlCenter:
 
     def _bt_action(self, _, action, mac):
         self.bt_status_lbl.set_text(f"{action} {mac}...")
-
-        def _w():
-            if action == "pair":
-                run_out(f"bluetoothctl pair {mac}; bluetoothctl trust {mac}; bluetoothctl connect {mac}", timeout=15)
-            else:
-                run_out(f"bluetoothctl {action} {mac}", timeout=12)
-            GLib.idle_add(self._bt_refresh)
-
-        threading.Thread(target=_w, daemon=True).start()
+        cmd = f"bluetoothctl pair {mac}; bluetoothctl trust {mac}; bluetoothctl connect {mac}" if action == "pair" else f"bluetoothctl {action} {mac}"
+        threading.Thread(target=lambda: (run_out(cmd, timeout=15), GLib.idle_add(self._bt_refresh)), daemon=True).start()
 
     # ─── Вкладка 5: Мониторы ─────────────────────────────────────────────────
     def _page_monitors(self):
@@ -1501,7 +1682,7 @@ class ClockControlCenter:
         sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.set_border_width(18)
+        box.set_border_width(16)
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.get_style_context().add_class("card")
@@ -1514,27 +1695,11 @@ class ClockControlCenter:
         top.pack_end(ref, False, False, 0)
         card.pack_start(top, False, False, 0)
 
-        try:
-            st = json.loads(run_out(f'bash "{script_path("monitor_ctl.sh")}" status') or "{}")
-        except Exception:
-            st = {}
-        saved = st.get("state", {})
-        self.mon_mode = saved.get("mode", "external_primary")
-        self.mon_ext_scale = str(saved.get("ext_scale", "auto"))
-        self.mon_lap_scale = str(saved.get("laptop_scale", "1"))
-
-        lap = st.get("laptop")
-        ext = st.get("external")
-        rec = st.get("recommended_ext_scale", "2")
-
-        self.mon_lap_lbl = Gtk.Label(
-            label=f"{t['laptop_lbl']}  " + (f"{lap['name']} ({lap['width']}×{lap['height']} @ {lap['scale']}x)" if lap else "—"),
-            xalign=0,
-        )
-        self.mon_ext_lbl = Gtk.Label(
-            label=f"{t['ext_lbl']}  " + (f"{ext['name']} {ext.get('model','')} ({ext['width']}×{ext['height']} @ {ext['scale']}x)" if ext else t["no_ext"]),
-            xalign=0,
-        )
+        self.mon_mode = "external_primary"
+        self.mon_ext_scale = "auto"
+        self.mon_lap_scale = "1"
+        self.mon_lap_lbl = Gtk.Label(label=f"{t['laptop_lbl']}  ...", xalign=0)
+        self.mon_ext_lbl = Gtk.Label(label=f"{t['ext_lbl']}  ...", xalign=0)
         card.pack_start(self.mon_lap_lbl, False, False, 0)
         card.pack_start(self.mon_ext_lbl, False, False, 0)
 
@@ -1554,8 +1719,6 @@ class ClockControlCenter:
         for mk, ml in [("external_only", t["m_ext_only"]), ("laptop_only", t["m_lap_only"])]:
             b = Gtk.Button(label=ml)
             b.get_style_context().add_class("act-btn")
-            if mk == self.mon_mode:
-                b.get_style_context().add_class("active")
             b.connect("clicked", self._sel_mon_mode, mk)
             self.mon_mode_btns[mk] = b
             s_row.pack_start(b, True, True, 0)
@@ -1564,7 +1727,7 @@ class ClockControlCenter:
         card.pack_start(self._sec_lbl(t["ext_scale"]), False, False, 0)
         es_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         es_row.set_homogeneous(True)
-        for val, lbl in [("auto", f"{t['auto']} ({rec}x)"), ("1", "1.0x"), ("1.25", "1.25x"), ("1.5", "1.5x"), ("1.75", "1.75x"), ("2", "2.0x")]:
+        for val, lbl in [("auto", t["auto"]), ("1", "1.0x"), ("1.25", "1.25x"), ("1.5", "1.5x"), ("1.75", "1.75x"), ("2", "2.0x")]:
             b = Gtk.Button(label=lbl)
             b.get_style_context().add_class("act-btn")
             if val == self.mon_ext_scale:
@@ -1615,10 +1778,16 @@ class ClockControlCenter:
         btn.get_style_context().add_class("active")
 
     def _refresh_monitors_ui(self, _):
-        try:
-            st = json.loads(run_out(f'bash "{script_path("monitor_ctl.sh")}" status') or "{}")
-        except Exception:
-            return
+        def _w():
+            try:
+                st = json.loads(run_out(f'bash "{script_path("monitor_ctl.sh")}" status') or "{}")
+            except Exception:
+                st = {}
+            GLib.idle_add(self._apply_mon_ui, st)
+
+        threading.Thread(target=_w, daemon=True).start()
+
+    def _apply_mon_ui(self, st):
         lap = st.get("laptop")
         ext = st.get("external")
         if lap:
@@ -1627,24 +1796,28 @@ class ClockControlCenter:
             self.mon_ext_lbl.set_text(f"{self.t['ext_lbl']}  {ext['name']} {ext.get('model','')} ({ext['width']}×{ext['height']} @ {ext['scale']}x)")
         else:
             self.mon_ext_lbl.set_text(f"{self.t['ext_lbl']}  {self.t['no_ext']}")
+        return False
 
-    # ─── Вкладка 6: Обои ─────────────────────────────────────────────────────
+    # ─── Вкладка 6: Компактная галерея обоев (136x80, 6-7 в ряд) ─────────────
     def _page_wallpapers(self):
         sw = Gtk.ScrolledWindow()
         sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.wp_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.wp_container.set_border_width(16)
+        sw.add(self.wp_container)
+        return sw
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.set_border_width(18)
-
+    def _populate_wallpapers(self):
+        self._wp_loaded = True
         files = []
         for ext in ("*.jpg", "*.jpeg", "*.png", "*.webp", "*.JPG", "*.PNG"):
             files += glob.glob(os.path.join(WALLPAPER_DIR, ext))
         files = sorted(set(files))
 
         if not files:
-            box.pack_start(Gtk.Label(label=self.t["wp_empty"]), False, False, 12)
-            sw.add(box)
-            return sw
+            self.wp_container.pack_start(Gtk.Label(label=self.t["wp_empty"]), False, False, 12)
+            self.wp_container.show_all()
+            return
 
         try:
             cur_idx = int(open(WP_IDX_FILE).read().strip())
@@ -1653,17 +1826,17 @@ class ClockControlCenter:
 
         fb = Gtk.FlowBox()
         fb.set_selection_mode(Gtk.SelectionMode.NONE)
-        fb.set_min_children_per_line(4)
-        fb.set_max_children_per_line(5)
-        fb.set_row_spacing(8)
-        fb.set_column_spacing(8)
+        fb.set_min_children_per_line(6)
+        fb.set_max_children_per_line(7)
+        fb.set_row_spacing(6)
+        fb.set_column_spacing(6)
 
         for idx, path in enumerate(files):
             btn = Gtk.Button()
             btn.get_style_context().add_class("wp-btn")
             if idx == cur_idx:
                 btn.get_style_context().add_class("active-wp")
-            img = Gtk.Image.new_from_icon_name("image-loading", Gtk.IconSize.DIALOG)
+            img = Gtk.Image.new_from_icon_name("image-loading", Gtk.IconSize.BUTTON)
             btn.add(img)
             btn.set_tooltip_text(os.path.basename(path))
             btn.connect("clicked", self._on_wp_click, path, idx)
@@ -1671,15 +1844,14 @@ class ClockControlCenter:
             fb.add(btn)
             threading.Thread(target=self._load_wp_thumb, args=(path, img), daemon=True).start()
 
-        box.pack_start(fb, True, True, 0)
-        sw.add(box)
-        return sw
+        self.wp_container.pack_start(fb, True, True, 0)
+        self.wp_container.show_all()
 
     def _load_wp_thumb(self, path, img):
-        tp = os.path.join(THUMB_DIR, "big_" + os.path.basename(path) + ".png")
+        tp = os.path.join(THUMB_DIR, "sm_" + os.path.basename(path) + ".png")
         try:
             if not os.path.exists(tp):
-                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 200, 118, False)
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 136, 80, False)
                 pb.savev(tp, "png", [], [])
             else:
                 pb = GdkPixbuf.Pixbuf.new_from_file(tp)
@@ -1698,8 +1870,53 @@ class ClockControlCenter:
             pass
         run_bg(f'pkill swaybg 2>/dev/null; sleep 0.15; nohup swaybg -i "{path}" -m stretch </dev/null &>/dev/null &')
 
+    # ─── Вкладка 7: Горячие клавиши с поиском ────────────────────────────────
+    def _page_keys(self):
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_border_width(16)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.get_style_context().add_class("card")
+
+        search = Gtk.Entry()
+        search.set_placeholder_text(self.t["keys_search"])
+        search.get_style_context().add_class("hex-entry")
+        card.pack_start(search, False, False, 0)
+
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        rows_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        key_rows = []
+
+        for combo, desc_ru, desc_en in KEYBINDS_DATA:
+            desc = desc_ru if self.lang == "ru" else desc_en
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            row.get_style_context().add_class("list-row")
+            k_lbl = Gtk.Label(label=combo)
+            k_lbl.get_style_context().add_class("key-pill")
+            d_lbl = Gtk.Label(label=desc, xalign=0)
+            row.pack_start(k_lbl, False, False, 0)
+            row.pack_start(d_lbl, True, True, 0)
+            rows_box.pack_start(row, False, False, 0)
+            key_rows.append((row, (combo + " " + desc).lower()))
+
+        def _filter(e):
+            q = e.get_text().strip().lower()
+            for r, hay in key_rows:
+                r.set_visible(not q or q in hay)
+
+        search.connect("changed", _filter)
+        sw.add(rows_box)
+        card.pack_start(sw, True, True, 0)
+        root.pack_start(card, True, True, 0)
+        return root
+
+
+_center = None
+
 
 def main():
+    global _center
     with open(PID_FILE, "w") as f:
         f.write(str(os.getpid()))
 
@@ -1713,8 +1930,11 @@ def main():
 
     signal.signal(signal.SIGTERM, _sig_exit)
     signal.signal(signal.SIGINT, _sig_exit)
+    GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, lambda: (_center.toggle() if _center else None) or True)
 
-    ClockControlCenter()
+    _center = ClockControlCenter()
+    if "--show" in sys.argv:
+        _center.toggle()
     Gtk.main()
 
 

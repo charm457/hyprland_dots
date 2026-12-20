@@ -9,9 +9,10 @@ Win+P → SIGUSR1 → быстрое открытие/закрытие
 - Регулятор яркости
 - Режимы окон, Waybar позицию, галерею обоев, темы оформления
 """
-import gi, os, sys, signal, subprocess, glob, threading, time, json, re
+import gi, os, sys, signal, subprocess, glob, threading, time, json, re, math, cairo
 
 gi.require_version("Gtk",          "3.0")
+gi.require_version("Gdk",          "3.0")
 gi.require_version("GdkPixbuf",    "2.0")
 gi.require_version("GtkLayerShell","0.1")
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, GtkLayerShell
@@ -40,9 +41,9 @@ LOCALES = {
         "lang_btn": "🌐 RU",
         "modes_title": "WINDOW LAYOUT",
         "mode_tiling": "▦  Default (Tiling)",
-        "mode_floating": "🪟  Free (Floating)",
+        "mode_floating": "∞  Infinite Canvas",
         "mode_tiling_desc": "All windows strictly tiled, auto-split",
-        "mode_floating_desc": "Windows float freely like in Windows",
+        "mode_floating_desc": "Infinite spatial screen: pan wallpaper, pinch/scroll zoom, left window tabs",
         "music_title": "NOW PLAYING & VOLUME",
         "output_title": "AUDIO OUTPUT DEVICE",
         "output_connected": "Connected:",
@@ -74,9 +75,9 @@ LOCALES = {
         "lang_btn": "🌐 EN",
         "modes_title": "РЕЖИМ ОКОН",
         "mode_tiling": "▦  Обычный (Тайлинг)",
-        "mode_floating": "🪟  Свободный (Плавающий)",
+        "mode_floating": "∞  Бесконечный экран",
         "mode_tiling_desc": "Все окна только обычные, строго разделяются",
-        "mode_floating_desc": "Свободные окна как в Windows",
+        "mode_floating_desc": "Бесконечный холст: тяни обои ЛКМ, зум колёсиком/тачпадом, закладки слева у окон",
         "music_title": "МУЗЫКА И ГРОМКОСТЬ",
         "output_title": "ВЫВОД ЗВУКА",
         "output_connected": "Подключено:",
@@ -120,7 +121,7 @@ def get_current_profile():
         try:
             with open(prof_file, "r") as f:
                 p = f.read().strip()
-                if p in ("main", "cybrdots", "macos"):
+                if p in ("main", "macos"):
                     return p
         except Exception:
             pass
@@ -132,7 +133,7 @@ def get_current_profile():
             ["git", "-C", repo_dir, "rev-parse", "--abbrev-ref", "HEAD"],
             stderr=subprocess.DEVNULL, timeout=1.0
         ).decode().strip()
-        if branch in ("main", "cybrdots", "macos"):
+        if branch in ("main", "macos"):
             return branch
     except Exception:
         pass
@@ -189,13 +190,18 @@ GTK_CSS_DARK = """
     font-family: "JetBrainsMono Nerd Font", "SF Pro Display", sans-serif;
 }
 window {
-    background-color: #000000;
+    background-color: transparent;
     color: #ffffff;
-    border-radius: 12px;
-    border: 1px solid #222222;
+    border: none;
+}
+.sidebar-frame {
+    background-color: #09090d;
+    color: #ffffff;
+    border-radius: 14px;
+    border: 1px solid #262632;
 }
 scrolledwindow, viewport, .root-box {
-    background-color: #000000;
+    background-color: transparent;
     color: #ffffff;
 }
 
@@ -498,13 +504,18 @@ GTK_CSS_LIGHT = """
     font-family: "JetBrainsMono Nerd Font", "SF Pro Display", sans-serif;
 }
 window {
+    background-color: transparent;
+    color: #000000;
+    border: none;
+}
+.sidebar-frame {
     background-color: #ffffff;
     color: #000000;
-    border-radius: 12px;
-    border: 1px solid #d0d0d5;
+    border-radius: 14px;
+    border: 1px solid #d0d0d8;
 }
 scrolledwindow, viewport, .root-box {
-    background-color: #ffffff;
+    background-color: transparent;
     color: #000000;
 }
 
@@ -867,7 +878,7 @@ def get_active_theme():
 def get_active_mode():
     try:
         val = open(MODE_FILE).read().strip()
-        if val in ("floating", "windows", "free"):
+        if val in ("infinite", "floating", "windows", "free"):
             return "floating"
         return "tiling"
     except Exception:
@@ -1016,7 +1027,11 @@ class Sidebar:
         self.window.connect("destroy", self._quit)
         self.window.connect("key-press-event", self._on_key)
 
-        # 100% непрозрачный фон окна (Solid Opaque)
+        # Прозрачный RGBA visual для настоящих закруглённых углов
+        screen = self.window.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual and screen.is_composited():
+            self.window.set_visual(visual)
         self.window.set_app_paintable(True)
         self.window.connect("draw", self._on_window_draw)
 
@@ -1028,13 +1043,10 @@ class Sidebar:
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.TOP,    True)
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.BOTTOM, True)
 
-        # Отступы: вылезает справа строго ниже Waybar (тачбара), на той же высоте что и обычные окна
-        pos = get_waybar_pos()
-        top_m = 52 if pos != "bottom" else 12
-        bot_m = 52 if pos == "bottom" else 12
-        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.TOP,    top_m)
-        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.BOTTOM, bot_m)
-        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.RIGHT,  12)
+        # Отступы: 10px (ровно gaps_out) — на одной линии с обычными окнами, не перекрывая Waybar
+        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.TOP,    10)
+        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.BOTTOM, 10)
+        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.RIGHT,  10)
         GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.LEFT,   0)
 
         # Эксклюзивная зона: в скрытом состоянии 0
@@ -1061,12 +1073,11 @@ class Sidebar:
         self._refresh_timer = GLib.timeout_add(3000, self._refresh_dynamic)
 
     def _on_window_draw(self, widget, cr):
-        # Жесткая заливка непрозрачным цветом перед отрисовкой виджетов
-        if is_light_theme():
-            cr.set_source_rgb(1.0, 1.0, 1.0)
-        else:
-            cr.set_source_rgb(0.0, 0.0, 0.0)
+        # Очищаем углы в прозрачный, чтобы CSS border-radius отображался идеально
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
         cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
         return False
 
     def _apply_theme_mode(self):
@@ -1083,25 +1094,20 @@ class Sidebar:
             self.visible = False
         else:
             self.lang = get_current_lang()
-            pos = get_waybar_pos()
-            top_m = 52 if pos != "bottom" else 12
-            bot_m = 52 if pos == "bottom" else 12
             GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.LEFT,   False)
             GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.RIGHT,  True)
             GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.TOP,    True)
             GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.BOTTOM, True)
-            GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.TOP,    top_m)
-            GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.BOTTOM, bot_m)
-            GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.RIGHT,  12)
+            GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.TOP,    10)
+            GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.BOTTOM, 10)
+            GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.RIGHT,  10)
             GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.LEFT,   0)
-            # При открытии справа резервируем 316px под сайдбар:
-            # Hyprland автоматически ужимает обычные окна влево, они не накладываются друг на друга и на сайдбар!
+            # При открытии справа резервируем ширину сайдбара, чтобы обычные окна аккуратно сдвигались влево
             try:
                 GtkLayerShell.auto_exclusive_zone_enable(self.window)
             except Exception:
                 GtkLayerShell.set_exclusive_zone(self.window, 316)
             self._apply_theme_mode()
-            self._refresh_wallpapers()
             self._refresh_dynamic()
             self.window.show_all()
             self.visible = True
@@ -1279,16 +1285,15 @@ class Sidebar:
         root.pack_start(self._lbl(t["waybar_title"]), False, False, 0)
         root.pack_start(self._make_waybar_pos(t), False, False, 0)
 
-        # 7. Обои
-        root.pack_start(self._lbl(t["wp_title"]), False, False, 0)
-        root.pack_start(self._make_wallpapers(), False, False, 0)
-
-        # 8. Стили и Темы
+        # 7. Профили системы (только Classic и macOS; полные настройки тем и обоев — по клику на часы)
         root.pack_start(self._lbl(t["themes_title"]), False, False, 0)
-        root.pack_start(self._make_themes(), True, True, 0)
+        root.pack_start(self._make_themes(), False, False, 0)
 
+        frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        frame.get_style_context().add_class("sidebar-frame")
         sw.add(root)
-        self.window.add(sw)
+        frame.pack_start(sw, True, True, 0)
+        self.window.add(frame)
 
     def _lbl(self, text):
         l = Gtk.Label(label=text, xalign=0)
@@ -1633,29 +1638,19 @@ class Sidebar:
         btn.get_style_context().add_class("active-wp")
         set_wallpaper(path, idx)
 
-    # ─── 8. Стили и Темы ─────────────────────────────────────────────────────
+    # ─── 7. Профили системы (Classic / macOS) ────────────────────────────────
     def _make_themes(self):
         t = LOCALES[self.lang]
-        sw = Gtk.ScrolledWindow()
-        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        sw.set_min_content_height(340)
-
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        box.set_margin_top(2); box.set_margin_bottom(10)
-
-        # 8.1 Профили системы (Киберпанк / Классический)
-        prof_lbl = Gtk.Label(label=t.get("profiles_title", "ПРОФИЛЬ ОКРУЖЕНИЯ"), xalign=0)
-        prof_lbl.get_style_context().add_class("sub-section-label")
-        prof_lbl.set_margin_top(2)
-        box.pack_start(prof_lbl, False, False, 0)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_margin_top(2); box.set_margin_bottom(6)
 
         cur_prof = get_current_profile()
         self._prof_btns = {}
+        self._th_btns = {}
 
         profiles = [
-            ("cybrdots", t.get("prof_cyber", "⚡ Киберпанк (Cybrdots)"),     t.get("prof_cyber_tip", "Полный сетап Киберпанк")),
-            ("macos",    t.get("prof_macos", "🍎 macOS (Ventura / Glass)"), t.get("prof_macos_tip", "Полный сетап macOS")),
-            ("main",     t.get("prof_main",  "💻 Классический (Main)"),        t.get("prof_main_tip", "Классический сетап")),
+            ("main",  t.get("prof_main",  "💻 Классический (Main)"),        t.get("prof_main_tip", "Классический сетап")),
+            ("macos", t.get("prof_macos", "🍎 macOS (Ventura / Glass)"), t.get("prof_macos_tip", "Полный сетап macOS")),
         ]
 
         for p_target, p_label, p_tip in profiles:
@@ -1669,39 +1664,14 @@ class Sidebar:
             self._prof_btns[p_target] = btn
             box.pack_start(btn, False, False, 0)
 
-        # 8.2 Разделитель и заголовок цветовых стилей
-        styles_lbl = Gtk.Label(label=t.get("styles_title", "ЦВЕТОВЫЕ СТИЛИ (MAIN)"), xalign=0)
-        styles_lbl.get_style_context().add_class("sub-section-label")
-        styles_lbl.set_margin_top(8)
-        box.pack_start(styles_lbl, False, False, 0)
+        open_full_lbl = "🎨 Все темы, обои и цвета ▸" if self.lang == "ru" else "🎨 All Themes, Wallpapers & Colors ▸"
+        btn_full = Gtk.Button(label=open_full_lbl)
+        btn_full.set_property("xalign", 0.05)
+        btn_full.get_style_context().add_class("theme-btn")
+        btn_full.connect("clicked", lambda _: run_bg(f'bash "{SCRIPTS_DIR}/clock_center_toggle.sh"'))
+        box.pack_start(btn_full, False, False, 2)
 
-        current_theme = get_active_theme()
-
-        self._th_btns = {}
-        for group in STYLE_GROUPS:
-            title = group["title_ru"] if self.lang == "ru" else group["title_en"]
-            grp_lbl = Gtk.Label(label=title, xalign=0)
-            grp_lbl.get_style_context().add_class("section-label")
-            grp_lbl.set_margin_top(4)
-            box.pack_start(grp_lbl, False, False, 0)
-
-            cat = group["category"]
-            for substyle, label_en, label_ru, tooltip in group["styles"]:
-                label = label_ru if self.lang == "ru" else label_en
-                theme_key = f"{cat}_{substyle}"
-                btn = Gtk.Button(label=label)
-                btn.set_property("xalign", 0.05)
-                btn.get_style_context().add_class("theme-btn")
-                btn.set_tooltip_text(tooltip)
-                if theme_key == current_theme:
-                    btn.get_style_context().add_class("active-theme")
-
-                btn.connect("clicked", self._on_theme, cat, substyle, theme_key)
-                self._th_btns[theme_key] = btn
-                box.pack_start(btn, False, False, 0)
-
-        sw.add(box)
-        return sw
+        return box
 
     def _on_profile(self, btn, target):
         for b in self._prof_btns.values():

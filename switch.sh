@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# switch.sh — ТОТАЛЬНОЕ переключение между профилями конфигов (main / cybrdots / macos)
+# switch.sh — ТОТАЛЬНОЕ переключение между профилями конфигов (main / macos)
 # Полностью заменяет hyprland.conf, waybar/config, waybar/style.css, kitty/theme.conf,
 # обои и анимации под выбранный стиль.
 # ==============================================================================
@@ -16,8 +16,8 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
 mkdir -p "$CACHE_DIR"
 
-if [[ "$TARGET" != "main" && "$TARGET" != "cybrdots" && "$TARGET" != "macos" ]]; then
-    echo "Использование: $0 [main | cybrdots | macos]"
+if [[ "$TARGET" != "main" && "$TARGET" != "macos" ]]; then
+    echo "Использование: $0 [main | macos]"
     exit 1
 fi
 
@@ -118,33 +118,6 @@ if [[ "$TARGET" == "macos" ]]; then
     NOTIFY_TITLE="macOS Profile"
     NOTIFY_BODY=" Apple Menu Bar сверху, аутентичные анимации и стекло"
 
-elif [[ "$TARGET" == "cybrdots" ]]; then
-    echo "cybrcore" > "$CACHE_DIR/sidebar_theme"
-    echo "top" > "$CACHE_DIR/waybar_position"
-    if [[ -f "$PROF_DIR/current_theme.conf" ]]; then
-        cp -f "$PROF_DIR/current_theme.conf" "$CONFIG_DIR/hypr/current_theme.conf" 2>/dev/null || true
-    elif [[ -f "$REPO_DIR/hypr/themes/cyber/neon.conf" ]]; then
-        cp -f "$REPO_DIR/hypr/themes/cyber/neon.conf" "$CONFIG_DIR/hypr/current_theme.conf" 2>/dev/null || true
-    fi
-    if [[ -f "$PROF_DIR/current_theme.lua" ]]; then
-        cp -f "$PROF_DIR/current_theme.lua" "$CONFIG_DIR/hypr/current_theme.lua" 2>/dev/null || true
-    elif [[ -f "$REPO_DIR/hypr/themes/cyber/neon.lua" ]]; then
-        cp -f "$REPO_DIR/hypr/themes/cyber/neon.lua" "$CONFIG_DIR/hypr/current_theme.lua" 2>/dev/null || true
-    fi
-
-    # Обои Cyberpunk / Samurai
-    if [[ -f "$HOME/wallpapers/samurai-2560x1440.png" ]]; then
-        WP="$HOME/wallpapers/samurai-2560x1440.png"
-    elif [[ -f "$CACHE_DIR/cybrdots_wallpaper" && -f "$(cat "$CACHE_DIR/cybrdots_wallpaper")" ]]; then
-        WP=$(cat "$CACHE_DIR/cybrdots_wallpaper")
-    elif [[ -d "$HOME/wallpapers" ]]; then
-        WP=$(find "$HOME/wallpapers" -type f \( -name "*samurai*" -o -name "*cyber*" -o -name "*.png" -o -name "*.jpg" -o -name "*.webp" \) 2>/dev/null | head -n 1)
-    fi
-    echo "$WP" > "$CACHE_DIR/cybrdots_wallpaper"
-
-    NOTIFY_TITLE="Cyberpunk HUD Profile"
-    NOTIFY_BODY="Аутентичный Lucid cybrcore HUD: шевроны, самурай, скосы и неон"
-
 else
     echo "black_solid" > "$CACHE_DIR/sidebar_theme"
     echo "top" > "$CACHE_DIR/waybar_position"
@@ -203,12 +176,19 @@ killall -9 waybar 2>/dev/null || pkill -9 -x waybar 2>/dev/null || true
 sleep 0.3
 launch_desktop_process "waybar"
 
-# 8. Перезапуск Sidebar для применения темы и геометрии
+# 8. Перезапуск Sidebar и Clock Control Center для применения темы и геометрии
 pkill -9 -f "sidebar.py" 2>/dev/null || true
 rm -f "$CACHE_DIR/sidebar.pid" 2>/dev/null || true
+if [[ -f "$CACHE_DIR/clock_center.pid" ]]; then
+    kill -9 "$(cat "$CACHE_DIR/clock_center.pid")" 2>/dev/null || true
+    rm -f "$CACHE_DIR/clock_center.pid" 2>/dev/null || true
+fi
 sleep 0.2
 if [[ -f "$CONFIG_DIR/hypr/sidebar/sidebar.py" ]]; then
     launch_desktop_process "python3 $CONFIG_DIR/hypr/sidebar/sidebar.py"
+fi
+if [[ -f "$CONFIG_DIR/hypr/scripts/clock_center.py" ]]; then
+    launch_desktop_process "python3 $CONFIG_DIR/hypr/scripts/clock_center.py"
 fi
 
 # 9. Уведомление

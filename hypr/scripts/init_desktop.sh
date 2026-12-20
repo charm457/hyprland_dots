@@ -73,21 +73,11 @@ init_theme() {
 
     # Фолбэк для пустого кэша с учётом активного профиля
     if [[ -z "$cur" ]]; then
-        if [[ "$active_profile" == "cybrdots" ]]; then
-            cur="cybrcore"
-        elif [[ "$active_profile" == "macos" ]]; then
+        if [[ "$active_profile" == "macos" ]]; then
             cur="macos_glass"
         else
             cur="black_solid"
         fi
-    fi
-
-    # Нативная тема cybrcore не делится на cat_sub; не сбрасываем её в black_solid
-    if [[ "$cur" == "cybrcore" ]]; then
-        [[ -f "$HYPR_DIR/profiles/cybrdots/current_theme.conf" ]] && cp -f "$HYPR_DIR/profiles/cybrdots/current_theme.conf" "$HYPR_DIR/current_theme.conf"
-        [[ -f "$HYPR_DIR/profiles/cybrdots/current_theme.lua" ]] && cp -f "$HYPR_DIR/profiles/cybrdots/current_theme.lua" "$HYPR_DIR/current_theme.lua"
-        command -v hyprctl &>/dev/null && hyprctl reload &>/dev/null || true
-        return 0
     fi
 
     local cat="${cur%%_*}"
@@ -140,9 +130,16 @@ killall -9 waybar 2>/dev/null || pkill -9 -x waybar 2>/dev/null || true
 sleep 0.3
 waybar &
 
-# Боковая панель Sidebar (фоновый демон)
+# Боковая панель Sidebar и фоновый демон Центра Управления (мгновенное открытие по клику на часы)
 if [[ -f "$HYPR_DIR/sidebar/sidebar.py" ]]; then
     pkill -f "sidebar.py" 2>/dev/null || true
-    sleep 1.2
+    sleep 1.0
     python3 "$HYPR_DIR/sidebar/sidebar.py" &>> /tmp/sidebar.log &
+fi
+if [[ -f "$HYPR_DIR/scripts/clock_center.py" ]]; then
+    if [[ -f "$CACHE_DIR/clock_center.pid" ]]; then
+        kill "$(cat "$CACHE_DIR/clock_center.pid")" 2>/dev/null || true
+        rm -f "$CACHE_DIR/clock_center.pid"
+    fi
+    python3 "$HYPR_DIR/scripts/clock_center.py" &>> /tmp/clock_center.log &
 fi

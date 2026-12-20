@@ -52,12 +52,12 @@ EOF
     echo -e "${RESET}"
     if [[ "$INSTALL_LANG" == "ru" ]]; then
         echo -e "${BOLD}${MAGENTA}  Универсальный установщик и менеджер сборки Hyprland${RESET}"
-        echo -e "${BLUE}  • Стили: Black, White, macOS Glass, Cyber (с подстилями)${RESET}"
+        echo -e "${BLUE}  • Стили: Black, White, macOS Glass (с подстилями и палитрой)${RESET}"
         echo -e "${BLUE}  • Режимы окон: Обычный (тайлинг) / Свободный (плавающий как в Windows)${RESET}"
         echo -e "${BLUE}  • Сайдбар: Монохромный (чёрный/белый под тему), управление в 1 строку${RESET}"
     else
         echo -e "${BOLD}${MAGENTA}  Universal Hyprland Dotfiles Installer & Manager${RESET}"
-        echo -e "${BLUE}  • Styles: Black, White, macOS Glass, Cyber (with sub-themes)${RESET}"
+        echo -e "${BLUE}  • Styles: Black, White, macOS Glass (with sub-themes & color editor)${RESET}"
         echo -e "${BLUE}  • Window Modes: Default (Tiling) / Free (Floating like Windows)${RESET}"
         echo -e "${BLUE}  • Sidebar: Pure Monochrome (Black/White adaptive), compact layout${RESET}"
     fi
