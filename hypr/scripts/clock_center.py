@@ -73,8 +73,8 @@ KEYBINDS_DATA = [
     ("Print", "Скриншот всего экрана", "Screenshot Fullscreen"),
     ("Super + Alt + P", "Позиция Waybar", "Cycle Waybar Position"),
     ("Super + ] / [", "Следующие / предыдущие обои", "Next / Prev Wallpaper"),
-    ("Super + Shift + Space", "Перевести текст при ошибке раскладки (EN ↔ RU)", "Fix Wrong Keyboard Layout (Line/Selection)"),
-    ("Super + Alt + Space", "Перевести последнее слово (EN ↔ RU)", "Fix Wrong Keyboard Layout (Last Word)"),
+    ("Alt + Shift (с выделением)", "Перевести выделенный текст на новый язык (EN ↔ RU)", "Convert Selected Text on Layout Switch"),
+    ("Super + L", "Заблокировать экран (hyprlock)", "Lock Screen (hyprlock)"),
     ("Super + 1..0", "Переключить рабочий стол 1..10", "Switch Workspace 1..10"),
     ("Super + Shift + 1..0", "Перенести окно на стол 1..10", "Move Window to Workspace"),
     ("Super + ЛКМ / ПКМ", "Тянуть / менять размер окна", "Drag / Resize Window"),
@@ -111,8 +111,7 @@ LOCALES = {
         "timer_min_ph": "мин",
         "modes_title": "РЕЖИМ ОКОН",
         "mode_tiling": "▦ Тайлинг",
-        "mode_floating": "∞ Бесконечный",
-        "minimap_toggle": "🗺 Мини-карта (∞)",
+        "mode_floating": "🪟 Свободный",
         "autolayout_title": "ПЕРЕВОД ВЫДЕЛЕННОГО ТЕКСТА (ALT + SHIFT)",
         "al_on_switch": "⇄ Переводить выделенный текст при Alt+Shift",
         "tasks_title": "📊 ДИСПЕТЧЕР ЗАДАЧ",
@@ -235,8 +234,7 @@ LOCALES = {
         "timer_min_ph": "min",
         "modes_title": "WINDOW MODE",
         "mode_tiling": "▦ Tiling",
-        "mode_floating": "∞ Infinite",
-        "minimap_toggle": "🗺 Minimap (∞)",
+        "mode_floating": "🪟 Floating",
         "autolayout_title": "SELECTED TEXT CONVERT (ALT + SHIFT)",
         "al_on_switch": "⇄ Convert selected text on Alt+Shift",
         "tasks_title": "📊 TASK MANAGER",
@@ -1178,28 +1176,31 @@ class ClockControlCenter:
         # Правая колонка: Быстрые действия + Система + Медиа/Звук/Яркость
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
 
-        # Быстрые действия
+        # Быстрые действия (компактная сетка 3×3 — не растягивает окно вширь!)
         qa_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         qa_card.get_style_context().add_class("card")
         qa_card.pack_start(self._sec_lbl(t["quick_title"]), False, False, 0)
-        qa_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        qa_row.set_homogeneous(True)
-        for lbl, cmd in [
+        qa_grid = Gtk.Grid()
+        qa_grid.set_column_spacing(6)
+        qa_grid.set_row_spacing(6)
+        qa_grid.set_column_homogeneous(True)
+        qa_items = [
             (t["qa_area"], f'bash "{script_path("screenshot.sh")}" area'),
             (t["qa_full"], f'bash "{script_path("screenshot.sh")}" full'),
+            (t["qa_files"], f'bash "{script_path("file_manager.sh")}"'),
             (t["qa_rec"], f'bash "{script_path("screen_record.sh")}" full'),
             (t["qa_rec_area"], f'bash "{script_path("screen_record.sh")}" area'),
-            (t["qa_files"], f'bash "{script_path("file_manager.sh")}"'),
             (t["qa_lock"], f'bash "{script_path("lock_screen.sh")}"'),
             (t["qa_sleep"], "systemctl suspend"),
             (t["qa_reboot"], "systemctl reboot"),
             (t["qa_power"], "systemctl poweroff"),
-        ]:
+        ]
+        for i, (lbl, cmd) in enumerate(qa_items):
             b = Gtk.Button(label=lbl)
             b.get_style_context().add_class("act-btn")
             b.connect("clicked", lambda _, c=cmd: (self._hide_window(), run_bg(c)))
-            qa_row.pack_start(b, True, True, 0)
-        qa_card.pack_start(qa_row, False, False, 0)
+            qa_grid.attach(b, i % 3, i // 3, 1, 1)
+        qa_card.pack_start(qa_grid, False, False, 0)
         right.pack_start(qa_card, False, False, 0)
 
         # Режим окон + Waybar + Связь
@@ -1220,20 +1221,6 @@ class ClockControlCenter:
             b.connect("clicked", self._on_win_mode, mk)
             self.mode_btns[mk] = b
             m_row.pack_start(b, True, True, 0)
-
-        mm_cfg_path = os.path.join(CACHE_DIR, "infinite_canvas.json")
-        mm_on = False
-        if os.path.isfile(mm_cfg_path):
-            try:
-                mm_on = bool(json.load(open(mm_cfg_path)).get("show_minimap", False))
-            except Exception:
-                pass
-        self.minimap_btn = Gtk.Button(label=t["minimap_toggle"])
-        self.minimap_btn.get_style_context().add_class("act-btn")
-        if mm_on:
-            self.minimap_btn.get_style_context().add_class("active")
-        self.minimap_btn.connect("clicked", self._on_toggle_minimap)
-        m_row.pack_start(self.minimap_btn, True, True, 0)
         c1.pack_start(m_row, False, False, 0)
 
         c1.pack_start(self._sec_lbl(t["waybar_title"]), False, False, 0)

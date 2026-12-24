@@ -407,6 +407,23 @@ deploy_configs() {
     fi
 }
 
+offer_boot_lock() {
+    if [[ ! -t 0 || "${NON_INTERACTIVE:-false}" == "true" ]]; then
+        return 0
+    fi
+    if [[ -f "$HYPR_DST/scripts/setup_boot_lock.sh" ]]; then
+        local ans=""
+        if [[ "$INSTALL_LANG" == "ru" ]]; then
+            read -rp "Использовать наш кастомный экран входа hyprlock вместо стандартного SDDM при перезагрузке? (y/N): " ans
+        else
+            read -rp "Use our custom hyprlock screen on boot instead of default SDDM? (y/N): " ans
+        fi
+        if [[ "$ans" =~ ^[YyДд]$ ]]; then
+            sudo bash "$HYPR_DST/scripts/setup_boot_lock.sh" enable "$USER" || log_warn "Не удалось настроить SDDM autologin."
+        fi
+    fi
+}
+
 reload_environment() {
     if pgrep -x "Hyprland" &>/dev/null; then
         if [[ "$INSTALL_LANG" == "ru" ]]; then
@@ -623,11 +640,13 @@ main() {
             check_and_install_deps
             backup_existing_configs
             deploy_configs
+            offer_boot_lock
             reload_environment
             ;;
         2)
             backup_existing_configs
             deploy_configs
+            offer_boot_lock
             reload_environment
             ;;
         3)

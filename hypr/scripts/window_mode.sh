@@ -23,31 +23,8 @@ get_mode() {
     fi
 }
 
-stop_infinite_canvas() {
-    local pid_file="$CACHE_DIR/infinite_canvas.pid"
-    if [[ -f "$pid_file" ]]; then
-        kill "$(cat "$pid_file")" 2>/dev/null || true
-        rm -f "$pid_file"
-    fi
-    hyprctl eval 'hl.config({ cursor = { zoom_factor = 1.0 } })' &>/dev/null || true
-}
-
-start_infinite_canvas() {
-    stop_infinite_canvas
-    local script="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/infinite_canvas.py"
-    [[ ! -f "$script" ]] && script="$HOME/hyprland_dots/hypr/scripts/infinite_canvas.py"
-    if [[ -f "$script" ]]; then
-        if command -v hyprctl &>/dev/null; then
-            hyprctl dispatch "hl.dsp.exec_cmd(\"python3 $script\")" &>/dev/null || nohup python3 "$script" &>> /tmp/infinite_canvas.log </dev/null &
-        else
-            nohup python3 "$script" &>> /tmp/infinite_canvas.log </dev/null &
-        fi
-    fi
-}
-
 set_tiling() {
     echo "tiling" > "$MODE_FILE"
-    stop_infinite_canvas
 
     # Снимаем fullscreen если был
     hyprctl dispatch fullscreen 0 &>/dev/null || true
@@ -79,14 +56,10 @@ set_tiling() {
 }
 
 set_floating() {
-    echo "infinite" > "$MODE_FILE"
+    echo "floating" > "$MODE_FILE"
 
     # Снимаем fullscreen если был
     hyprctl dispatch fullscreen 0 &>/dev/null || true
-
-    # Гарантируем, что ВСЕ новые окна открываются свободно плавающими по центру
-    hyprctl keyword windowrule "match:class .*, float on" &>/dev/null || true
-    hyprctl keyword windowrule "match:class .*, center on" &>/dev/null || true
 
     # Все текущие открытые окна переводим в плавающий режим (Lua IPC + fallback)
     if command -v jq &>/dev/null; then
@@ -98,13 +71,11 @@ set_floating() {
         done
     fi
 
-    start_infinite_canvas
-
     if command -v notify-send &>/dev/null; then
         if [[ "$APP_LANG" == "en" ]]; then
-            notify-send -a "Window Mode" -i preferences-system-windows "∞ Infinite Canvas Mode" "Drag wallpaper to pan • Scroll/Pinch to zoom • Left tabs move & resize windows" -t 2400
+            notify-send -a "Window Mode" -i preferences-system-windows "Free Mode (Floating)" "Windows float freely (Super+LMB drag, Super+RMB resize)" -t 1800
         else
-            notify-send -a "Режим окон" -i preferences-system-windows "∞ Бесконечный экран" "Тяни обои ЛКМ • Колёсико/тачпад — зум • Закладки слева — двигать и менять размер" -t 2400
+            notify-send -a "Режим окон" -i preferences-system-windows "Свободный режим (Плавающий)" "Свободные окна как в Windows (Super+ЛКМ тянуть, Super+ПКМ размер)" -t 1800
         fi
     fi
 }
@@ -116,7 +87,7 @@ toggle_single_window() {
 cycle_mode() {
     local cur
     cur=$(get_mode)
-    if [[ "$cur" == "floating" || "$cur" == "windows" || "$cur" == "infinite" ]]; then
+    if [[ "$cur" == "floating" || "$cur" == "windows" ]]; then
         set_tiling
     else
         set_floating
@@ -126,7 +97,7 @@ cycle_mode() {
 init_mode() {
     local cur
     cur=$(get_mode)
-    if [[ "$cur" == "floating" || "$cur" == "windows" || "$cur" == "infinite" ]]; then
+    if [[ "$cur" == "floating" || "$cur" == "windows" ]]; then
         set_floating
     else
         set_tiling
@@ -137,7 +108,7 @@ case "${1:-status}" in
     tiling|default)
         set_tiling
         ;;
-    infinite|floating|free|windows)
+    floating|free|windows)
         set_floating
         ;;
     cycle|toggle)

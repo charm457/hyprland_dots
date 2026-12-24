@@ -114,10 +114,28 @@ class SelectedLayoutSwitcher:
             return
 
         # Ждём отпускания Alt+Shift
-        time.sleep(0.16)
+        time.sleep(0.18)
 
-        selected = wl_paste(primary=True)
-        if not selected or not selected.strip():
+        # Проверяем ТОЛЬКО реально выделенный прямо сейчас текст через Ctrl+C с маркером
+        # (не используем wl-paste -p, т.к. primary selection хранит старое выделение после снятия!)
+        old_clip = wl_paste(primary=False)
+        marker = "__HYPR_NO_SELECTION_MARKER__"
+        wl_copy(marker, primary=False)
+        time.sleep(0.03)
+
+        is_term = is_terminal_active()
+        if is_term:
+            # В терминале только Ctrl+Shift+C (никогда не шлём Ctrl+C!)
+            ydo_key("29:1", "42:1", "46:1", "46:0", "42:0", "29:0")
+        else:
+            # В обычных приложениях Ctrl+C
+            ydo_key("29:1", "46:1", "46:0", "29:0")
+        time.sleep(0.07)
+
+        selected = wl_paste(primary=False)
+        if not selected or selected == marker or not selected.strip():
+            if old_clip and old_clip != marker:
+                wl_copy(old_clip, primary=False)
             return
 
         lat = sum(1 for c in selected if c in LATIN_SET)
@@ -126,30 +144,32 @@ class SelectedLayoutSwitcher:
         # Переводим только если выделенный текст реально на противоположном языке
         if target_lang == "ru":
             if lat == 0 or lat < cyr:
+                if old_clip and old_clip != marker:
+                    wl_copy(old_clip, primary=False)
                 return
             converted = selected.translate(EN_TO_RU)
         else:
             if cyr == 0 or cyr < lat:
+                if old_clip and old_clip != marker:
+                    wl_copy(old_clip, primary=False)
                 return
             converted = selected.translate(RU_TO_EN)
 
         if converted == selected:
+            if old_clip and old_clip != marker:
+                wl_copy(old_clip, primary=False)
             return
 
-        old_clip = wl_paste(primary=False)
         wl_copy(converted, primary=False)
         time.sleep(0.04)
 
-        if is_terminal_active():
+        if is_term:
             ydo_key("29:1", "42:1", "47:1", "47:0", "42:0", "29:0")
         else:
             ydo_key("29:1", "47:1", "47:0", "29:0")
 
-        # Очищаем primary selection, чтобы повторный Alt+Shift не заменил снова старое выделение
-        wl_clear_primary()
-
         time.sleep(0.22)
-        if old_clip:
+        if old_clip and old_clip != marker:
             wl_copy(old_clip, primary=False)
 
         badge = "EN → RU" if target_lang == "ru" else "RU → EN"

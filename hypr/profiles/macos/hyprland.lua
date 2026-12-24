@@ -171,11 +171,11 @@ hl.bind(mainMod .. " + ALT + H",    hl.dsp.exec_cmd(home .. "/.config/hypr/scrip
 hl.bind(mainMod .. " + bracketright", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/wallpaper_cycle.sh next"))
 hl.bind(mainMod .. " + bracketleft",  hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/wallpaper_cycle.sh prev"))
 
--- Навигация и фокус (Left/Right — окна; в Бесконечном экране Up/Down — масштаб камеры)
+-- Навигация и фокус
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + up",    hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/smart_arrow.sh up"))
-hl.bind(mainMod .. " + down",  hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/smart_arrow.sh down"))
+hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
+hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
 
 -- Рабочие столы (1..10)
 for i = 1, 10 do
@@ -213,12 +213,10 @@ hl.bind(mainMod .. " + ALT + S",   hl.dsp.exec_cmd(home .. "/.config/hypr/script
 hl.bind("Print",                   hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/screenshot.sh full"))
 hl.bind(mainMod .. " + Print",     hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/screenshot.sh window"))
 
--- Справка по клавишам, язык и автоконвертация раскладки EN ↔ RU
+-- Справка по клавишам и язык
 hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/keybinds_help.sh"))
 hl.bind(mainMod .. " + F1",    hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/keybinds_help.sh"))
 hl.bind(mainMod .. " + ALT + L", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/lang_ctl.sh toggle"))
-hl.bind(mainMod .. " + SHIFT + space", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/layout_convert.sh line"))
-hl.bind(mainMod .. " + ALT + space",   hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/layout_convert.sh word"))
 
 --------------------------------
 ---- WINDOW RULES --------------

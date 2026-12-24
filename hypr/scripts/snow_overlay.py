@@ -79,6 +79,7 @@ class SnowOverlay:
         self.cfg = load_cfg()
         self.w = 1920
         self.h = 1080
+        self._sized = False
         self.tick = 0
         self.drift_grow = 0.25  # постепенно нарастает от 0.25 до 1.0
         self.win_bottoms = []   # [(x, y, w), ...] нижние кромки видимых окон
@@ -129,9 +130,13 @@ class SnowOverlay:
 
     def _on_resize(self, _, alloc):
         if alloc.width > 100 and alloc.height > 100:
+            changed = (not self._sized) or abs(alloc.width - self.w) > 40 or abs(alloc.height - self.h) > 40
             self.w = alloc.width
             self.h = alloc.height
             self._make_click_through()
+            if changed:
+                self._sized = True
+                self._rebuild_flakes()
 
     def _rebuild_flakes(self):
         n = max(15, min(220, int(self.cfg.get("count", 75))))
