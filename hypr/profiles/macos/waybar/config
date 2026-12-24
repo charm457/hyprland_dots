@@ -24,7 +24,8 @@
         "battery",
         "custom/search",
         "custom/control_center",
-        "clock"
+        "clock",
+        "custom/record"
     ],
     "custom/apple": {
         "format": "",
@@ -125,5 +126,11 @@
         "tooltip-format": "<tt><small>{calendar}</small></tt>\n\nЛКМ: Центр управления (Календарь, Тема, Мониторы)",
         "on-click": "~/.config/hypr/scripts/clock_center_toggle.sh",
         "interval": 1
+    },
+    "custom/record": {
+        "exec": "~/.config/hypr/scripts/screen_record.sh waybar",
+        "return-type": "json",
+        "interval": 1,
+        "on-click": "~/.config/hypr/scripts/screen_record.sh stop"
     }
 }

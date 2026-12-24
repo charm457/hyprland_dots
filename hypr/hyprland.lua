@@ -42,6 +42,7 @@ hl.env("HYPRCURSOR_SIZE", "24")
 -------------------
 hl.on("hyprland.start", function ()
     hl.exec_cmd(home .. "/.config/hypr/scripts/init_desktop.sh")
+    hl.exec_cmd(home .. "/.config/hypr/scripts/lock_screen.sh --boot")
 end)
 
 -----------------------
@@ -125,6 +126,7 @@ hl.bind(mainMod .. " + space",  hl.dsp.exec_cmd(menu))
 
 -- Управление окнами и сессией
 hl.bind(mainMod .. " + Q",         hl.dsp.window.close())
+hl.bind(mainMod .. " + L",         hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/lock_screen.sh"))
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
 
 -- Режимы окон (Обычный тайлинг / Свободный плавающий как в Windows)

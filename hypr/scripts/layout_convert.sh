@@ -108,19 +108,8 @@ def main():
         txt = wl_paste(primary=False)
         return "" if txt == marker else txt
 
-    # 1. Пробуем скопировать уже выделенный текст
+    # Конвертируем СТРОГО только выделенный текст (без выделения ничего не меняем)
     selected = copy_selection()
-
-    # 2. Если ничего не выделено — выделяем автоматически
-    if not selected:
-        if mode == "word":
-            # Ctrl+Shift+Left (29=LCtrl, 42=LShift, 105=Left)
-            ydo_key("29:1", "42:1", "105:1", "105:0", "42:0", "29:0")
-        else:
-            # Shift+Home (42=LShift, 102=Home) — вся текущая строка до курсора
-            ydo_key("42:1", "102:1", "102:0", "42:0")
-        time.sleep(0.06)
-        selected = copy_selection()
 
     if not selected:
         if old_clip and old_clip != marker:

@@ -100,11 +100,15 @@ LOCALES = {
         "quick_title": "БЫСТРЫЕ ДЕЙСТВИЯ",
         "qa_area": "󰹑 Область",
         "qa_full": " Экран",
+        "qa_rec": "🎬 Запись",
+        "qa_rec_area": "🎥 Зап.обл",
         "qa_files": "󰉋 Файлы",
         "qa_lock": "🔒 Блок",
         "qa_sleep": "󰤄 Сон",
         "qa_reboot": "󰜉 Ребут",
         "qa_power": "⏻ Выкл",
+        "timer_title": "⏱ ТАЙМЕР",
+        "timer_min_ph": "мин",
         "modes_title": "РЕЖИМ ОКОН",
         "mode_tiling": "▦ Тайлинг",
         "mode_floating": "∞ Бесконечный",
@@ -220,11 +224,15 @@ LOCALES = {
         "quick_title": "QUICK ACTIONS",
         "qa_area": "󰹑 Area Shot",
         "qa_full": " Full Shot",
+        "qa_rec": "🎬 Record",
+        "qa_rec_area": "🎥 Rec Area",
         "qa_files": "󰉋 Files",
         "qa_lock": "🔒 Lock",
         "qa_sleep": "󰤄 Sleep",
         "qa_reboot": "󰜉 Reboot",
         "qa_power": "⏻ Power Off",
+        "timer_title": "⏱ TIMER",
+        "timer_min_ph": "min",
         "modes_title": "WINDOW MODE",
         "mode_tiling": "▦ Tiling",
         "mode_floating": "∞ Infinite",
@@ -869,6 +877,19 @@ class ClockControlCenter:
         self.ram_lbl.set_text(f"RAM  {ram_t}")
         self.bat_bar.set_fraction(bat_p / 100.0)
         self.bat_lbl.set_text(f"BAT  {bat_t}  •  ↑ {up}")
+        if hasattr(self, "timer_live_lbl"):
+            try:
+                tst = json.loads(run_out(f'bash "{script_path("timer_ctl.sh")}" status', timeout=1) or "{}")
+                st_name = tst.get("state", "idle")
+                fmt = tst.get("formatted", "00:00")
+                if st_name == "running":
+                    self.timer_live_lbl.set_text(f"⏱ {fmt}")
+                elif st_name == "paused":
+                    self.timer_live_lbl.set_text(f"⏸ {fmt}")
+                else:
+                    self.timer_live_lbl.set_text("⏱ 00:00")
+            except Exception:
+                pass
         return True
 
     def _refresh_home_async(self):
@@ -942,7 +963,7 @@ class ClockControlCenter:
 
         btn_lock = Gtk.Button(label=t["lock_btn"])
         btn_lock.get_style_context().add_class("act-btn")
-        btn_lock.connect("clicked", lambda _: (self._hide_window(), run_bg("hyprlock || loginctl lock-session")))
+        btn_lock.connect("clicked", lambda _: (self._hide_window(), run_bg(f'bash "{script_path("lock_screen.sh")}"')))
         hdr.pack_end(btn_lock, False, False, 0)
         root.pack_start(hdr, False, False, 0)
 
@@ -1089,6 +1110,49 @@ class ClockControlCenter:
         self.big_date_lbl.get_style_context().add_class("big-date")
         cal_card.pack_start(self.big_date_lbl, False, False, 0)
 
+        # Микротаймер прямо под часами (всегда виден без прокрутки!)
+        t_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        for mins, lbl in [(1, "1m"), (5, "5m"), (10, "10m"), (25, "25m")]:
+            b = Gtk.Button(label=lbl)
+            b.get_style_context().add_class("act-btn")
+            b.connect("clicked", lambda _, s=mins * 60: run_bg(f'bash "{script_path("timer_ctl.sh")}" start {s}'))
+            t_row.pack_start(b, True, True, 0)
+
+        t_entry = Gtk.Entry()
+        t_entry.set_placeholder_text(t["timer_min_ph"])
+        t_entry.set_width_chars(4)
+        t_entry.get_style_context().add_class("hex-entry")
+
+        def _start_custom_timer(_):
+            txt = t_entry.get_text().strip()
+            if txt.isdigit() and int(txt) > 0:
+                run_bg(f'bash "{script_path("timer_ctl.sh")}" start {int(txt) * 60}')
+                t_entry.set_text("")
+
+        t_entry.connect("activate", _start_custom_timer)
+        t_row.pack_start(t_entry, False, False, 0)
+
+        b_tgo = Gtk.Button(label="▶")
+        b_tgo.get_style_context().add_class("primary-btn")
+        b_tgo.connect("clicked", _start_custom_timer)
+        t_row.pack_start(b_tgo, False, False, 0)
+
+        b_tpause = Gtk.Button(label="⏸")
+        b_tpause.get_style_context().add_class("act-btn")
+        b_tpause.connect("clicked", lambda _: run_bg(f'bash "{script_path("timer_ctl.sh")}" toggle_pause'))
+        t_row.pack_start(b_tpause, False, False, 0)
+
+        b_tstop = Gtk.Button(label="⏹")
+        b_tstop.get_style_context().add_class("act-btn")
+        b_tstop.connect("clicked", lambda _: run_bg(f'bash "{script_path("timer_ctl.sh")}" stop'))
+        t_row.pack_start(b_tstop, False, False, 0)
+
+        cal_card.pack_start(self._sec_lbl(t["timer_title"]), False, False, 0)
+        self.timer_live_lbl = Gtk.Label(label="⏱ 00:00", xalign=0)
+        self.timer_live_lbl.get_style_context().add_class("live-clock-small")
+        cal_card.pack_start(self.timer_live_lbl, False, False, 0)
+        cal_card.pack_start(t_row, False, False, 4)
+
         cal_card.pack_start(Gtk.Calendar(), True, True, 0)
         left.pack_start(cal_card, True, True, 0)
 
@@ -1123,8 +1187,10 @@ class ClockControlCenter:
         for lbl, cmd in [
             (t["qa_area"], f'bash "{script_path("screenshot.sh")}" area'),
             (t["qa_full"], f'bash "{script_path("screenshot.sh")}" full'),
+            (t["qa_rec"], f'bash "{script_path("screen_record.sh")}" full'),
+            (t["qa_rec_area"], f'bash "{script_path("screen_record.sh")}" area'),
             (t["qa_files"], f'bash "{script_path("file_manager.sh")}"'),
-            (t["qa_lock"], "hyprlock || loginctl lock-session"),
+            (t["qa_lock"], f'bash "{script_path("lock_screen.sh")}"'),
             (t["qa_sleep"], "systemctl suspend"),
             (t["qa_reboot"], "systemctl reboot"),
             (t["qa_power"], "systemctl poweroff"),

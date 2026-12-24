@@ -245,7 +245,7 @@ check_and_install_deps() {
                 "playerctl" "brightnessctl" "grim" "slurp" "wl-clipboard" "libnotify"
                 "python" "python-gobject" "gtk3" "gtk-layer-shell" "jq"
                 "ttf-jetbrains-mono-nerd" "ttf-font-awesome" "polkit-gnome"
-                "yazi" "dolphin"
+                "yazi" "dolphin" "hyprlock" "wf-recorder"
             )
             if command -v yay &>/dev/null; then
                 yay -S --needed --noconfirm "${arch_pkgs[@]}" grimblast-git || true

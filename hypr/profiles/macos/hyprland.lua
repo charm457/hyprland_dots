@@ -41,6 +41,7 @@ hl.env("HYPRCURSOR_SIZE", "24")
 -------------------
 hl.on("hyprland.start", function ()
     hl.exec_cmd(home .. "/.config/hypr/scripts/init_desktop.sh")
+    hl.exec_cmd(home .. "/.config/hypr/scripts/lock_screen.sh --boot")
 end)
 
 -----------------------

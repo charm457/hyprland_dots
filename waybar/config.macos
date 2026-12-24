@@ -12,7 +12,8 @@
         "hyprland/workspaces"
     ],
     "modules-center": [
-        "clock"
+        "clock",
+        "custom/record"
     ],
     "modules-right": [
         "hyprland/language",
@@ -59,6 +60,12 @@
         "tooltip-format": "<tt><small>{calendar}</small></tt>\n\nЛКМ: Центр управления (Календарь, Тема, Мониторы)",
         "on-click": "~/.config/hypr/scripts/clock_center_toggle.sh",
         "interval": 1
+    },
+    "custom/record": {
+        "exec": "~/.config/hypr/scripts/screen_record.sh waybar",
+        "return-type": "json",
+        "interval": 1,
+        "on-click": "~/.config/hypr/scripts/screen_record.sh stop"
     },
     "hyprland/language": {
         "format": "󰌌 {}",

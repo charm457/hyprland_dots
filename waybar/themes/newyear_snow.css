@@ -67,6 +67,42 @@ window#waybar {
     font-weight: 700;
 }
 
+#custom-timer {
+    color: #7dd3fc;
+    background: rgba(125, 211, 252, 0.14);
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    border-radius: 10px;
+    padding: 0 10px;
+    margin: 4px 0 4px 6px;
+    font-weight: 700;
+}
+#custom-timer.idle {
+    color: rgba(186, 230, 253, 0.72);
+    background: rgba(125, 211, 252, 0.08);
+    border: 1px solid rgba(125, 211, 252, 0.22);
+    border-radius: 10px;
+    padding: 0 9px;
+    margin: 4px 0 4px 6px;
+}
+#custom-record.idle {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+#custom-timer.urgent {
+    color: #fb7185;
+    border-color: rgba(244, 63, 94, 0.6);
+}
+#custom-record.recording {
+    color: #ffffff;
+    background: rgba(239, 68, 68, 0.85);
+    border-radius: 10px;
+    padding: 0 10px;
+    margin: 4px 0 4px 6px;
+    font-weight: 800;
+}
+
 #language, #pulseaudio, #network, #battery, #custom-theme, #custom-control_center, #tray, #custom-power {
     background-color: rgba(30, 41, 59, 0.65);
     color: #e0f2fe;
