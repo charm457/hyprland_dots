@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 
+import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -88,9 +89,11 @@ LOCALES = {
         "tab_bt": "󰂯  Bluetooth",
         "tab_monitors": "🖥  Мониторы (2 экрана)",
         "tab_wallpapers": "🖼  Обои",
+        "tab_tasks": "📊  Диспетчер задач",
         "tab_tools": "🛠  Система и Заметки",
         "tab_keys": "⌨  Горячие клавиши",
         "close": "✕  Скрыть (Esc)",
+        "lock_btn": "🔒 Заблокировать",
         "lang_btn": "🌐 EN",
         "calendar_title": "КАЛЕНДАРЬ И ВРЕМЯ",
         "sysmon_title": "СОСТОЯНИЕ СИСТЕМЫ",
@@ -98,6 +101,7 @@ LOCALES = {
         "qa_area": "󰹑 Область",
         "qa_full": " Экран",
         "qa_files": "󰉋 Файлы",
+        "qa_lock": "🔒 Блок",
         "qa_sleep": "󰤄 Сон",
         "qa_reboot": "󰜉 Ребут",
         "qa_power": "⏻ Выкл",
@@ -105,9 +109,14 @@ LOCALES = {
         "mode_tiling": "▦ Тайлинг",
         "mode_floating": "∞ Бесконечный",
         "minimap_toggle": "🗺 Мини-карта (∞)",
-        "autolayout_title": "АВТОРАСКЛАДКА EN ↔ RU",
-        "al_enabled": "󰌌 Авто (10 симв.)",
-        "al_on_switch": "⇄ Замена при Alt+Shift",
+        "autolayout_title": "ПЕРЕВОД ВЫДЕЛЕННОГО ТЕКСТА (ALT + SHIFT)",
+        "al_on_switch": "⇄ Переводить выделенный текст при Alt+Shift",
+        "tasks_title": "📊 ДИСПЕТЧЕР ЗАДАЧ",
+        "tasks_search": "Фильтр по имени процесса или PID...",
+        "tasks_sort_cpu": "По CPU",
+        "tasks_sort_mem": "По RAM",
+        "tasks_term": "Завершить",
+        "tasks_kill": "Убить",
         "waybar_title": "ПАНЕЛЬ WAYBAR",
         "wb_top": "⬆ Вверху",
         "wb_bottom": "⬇ Внизу",
@@ -200,9 +209,11 @@ LOCALES = {
         "tab_bt": "󰂯  Bluetooth",
         "tab_monitors": "🖥  Dual Monitors",
         "tab_wallpapers": "🖼  Wallpapers",
+        "tab_tasks": "📊  Task Manager",
         "tab_tools": "🛠  System & Notes",
         "tab_keys": "⌨  Keybindings",
         "close": "✕  Hide (Esc)",
+        "lock_btn": "🔒 Lock",
         "lang_btn": "🌐 RU",
         "calendar_title": "CALENDAR & TIME",
         "sysmon_title": "SYSTEM STATUS",
@@ -210,6 +221,7 @@ LOCALES = {
         "qa_area": "󰹑 Area Shot",
         "qa_full": " Full Shot",
         "qa_files": "󰉋 Files",
+        "qa_lock": "🔒 Lock",
         "qa_sleep": "󰤄 Sleep",
         "qa_reboot": "󰜉 Reboot",
         "qa_power": "⏻ Power Off",
@@ -217,9 +229,14 @@ LOCALES = {
         "mode_tiling": "▦ Tiling",
         "mode_floating": "∞ Infinite",
         "minimap_toggle": "🗺 Minimap (∞)",
-        "autolayout_title": "AUTO LAYOUT EN ↔ RU",
-        "al_enabled": "󰌌 Auto (10 chars)",
-        "al_on_switch": "⇄ Convert on Alt+Shift",
+        "autolayout_title": "SELECTED TEXT CONVERT (ALT + SHIFT)",
+        "al_on_switch": "⇄ Convert selected text on Alt+Shift",
+        "tasks_title": "📊 TASK MANAGER",
+        "tasks_search": "Filter by process name or PID...",
+        "tasks_sort_cpu": "By CPU",
+        "tasks_sort_mem": "By RAM",
+        "tasks_term": "End",
+        "tasks_kill": "Kill",
         "waybar_title": "WAYBAR POSITION",
         "wb_top": "⬆ Top",
         "wb_bottom": "⬇ Bottom",
@@ -509,13 +526,21 @@ def build_css(custom_data):
     transition: none;
     font-family: "JetBrainsMono Nerd Font", "SF Pro Display", sans-serif;
 }}
-window, .shell-root {{
+window {{
+    background-color: transparent;
+    color: {fg};
+    border: none;
+}}
+.shell-root {{
     background-color: {bg};
     color: {fg};
+    border-radius: 14px;
+    border: 1px solid {brd};
 }}
 .top-header {{
     background-color: {card};
     border-bottom: 1px solid {brd};
+    border-radius: 14px 14px 0 0;
     padding: 10px 20px;
 }}
 .app-title {{
@@ -749,22 +774,29 @@ class ClockControlCenter:
         self.window.connect("destroy", self._quit)
         self.window.connect("key-press-event", self._on_key)
 
-        # LayerShell: TOP + exclusive_zone=0 + margin=0 ->
-        # Hyprland сам оставляет Waybar его полосу, а панель раскрывается на 100% экрана без сдвига окон!
+        # Прозрачный RGBA visual для скруглённых углов как у обычных окон Hyprland
+        screen = self.window.get_screen()
+        vis = screen.get_rgba_visual()
+        if vis and screen.is_composited():
+            self.window.set_visual(vis)
+        self.window.set_app_paintable(True)
+        self.window.connect("draw", self._on_window_draw)
+
+        # LayerShell: TOP + exclusive_zone=0 + margin=10 со всех сторон (точно как обычное окно с gaps_out=10!)
         GtkLayerShell.init_for_window(self.window)
         GtkLayerShell.set_layer(self.window, GtkLayerShell.Layer.TOP)
         GtkLayerShell.set_namespace(self.window, "clock-control-center")
         GtkLayerShell.set_exclusive_zone(self.window, 0)
-        GtkLayerShell.set_keyboard_mode(self.window, GtkLayerShell.KeyboardMode.ON_DEMAND)
+        GtkLayerShell.set_keyboard_mode(self.window, GtkLayerShell.KeyboardMode.NONE)
 
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.TOP, True)
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.BOTTOM, True)
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.LEFT, True)
         GtkLayerShell.set_anchor(self.window, GtkLayerShell.Edge.RIGHT, True)
-        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.TOP, 0)
-        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.BOTTOM, 0)
-        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.LEFT, 0)
-        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.RIGHT, 0)
+        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.TOP, 10)
+        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.BOTTOM, 10)
+        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.LEFT, 10)
+        GtkLayerShell.set_margin(self.window, GtkLayerShell.Edge.RIGHT, 10)
 
         self.css_provider = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(
@@ -774,6 +806,14 @@ class ClockControlCenter:
 
         self._build_ui()
         GLib.timeout_add(1000, self._tick_clock)
+        GLib.timeout_add(2500, self._tick_tasks)
+
+    def _on_window_draw(self, _, cr):
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        return False
 
     def _apply_css(self):
         self.css_provider.load_from_data(build_css(self.custom_theme).encode())
@@ -781,22 +821,31 @@ class ClockControlCenter:
     def toggle(self):
         GLib.idle_add(self._do_toggle)
 
+    def _hide_window(self):
+        GtkLayerShell.set_keyboard_mode(self.window, GtkLayerShell.KeyboardMode.NONE)
+        self.window.hide()
+        self.visible = False
+
     def _do_toggle(self):
         if self.visible:
-            self.window.hide()
-            self.visible = False
+            self._hide_window()
         else:
             self.custom_theme = load_custom_theme()
             self._apply_css()
+            # EXCLUSIVE гарантирует, что Escape всегда закроет настройки, даже если перешёл на другой стол!
+            GtkLayerShell.set_keyboard_mode(self.window, GtkLayerShell.KeyboardMode.EXCLUSIVE)
             self.window.show_all()
             self.visible = True
             self._refresh_home_async()
+            if self.stack.get_visible_child_name() == "tasks":
+                self._refresh_tasks()
         return False
 
     def _on_key(self, _, event):
         if event.keyval == Gdk.KEY_Escape:
-            self.window.hide()
-            self.visible = False
+            self._hide_window()
+            return True
+        return False
 
     def _quit(self, *_):
         try:
@@ -888,8 +937,13 @@ class ClockControlCenter:
 
         btn_close = Gtk.Button(label=t["close"])
         btn_close.get_style_context().add_class("act-btn")
-        btn_close.connect("clicked", lambda _: (self.window.hide(), setattr(self, "visible", False)))
+        btn_close.connect("clicked", lambda _: self._hide_window())
         hdr.pack_end(btn_close, False, False, 0)
+
+        btn_lock = Gtk.Button(label=t["lock_btn"])
+        btn_lock.get_style_context().add_class("act-btn")
+        btn_lock.connect("clicked", lambda _: (self._hide_window(), run_bg("hyprlock || loginctl lock-session")))
+        hdr.pack_end(btn_lock, False, False, 0)
         root.pack_start(hdr, False, False, 0)
 
         body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
@@ -908,6 +962,7 @@ class ClockControlCenter:
             ("bt", t["tab_bt"], self._page_bt()),
             ("monitors", t["tab_monitors"], self._page_monitors()),
             ("wallpapers", t["tab_wallpapers"], self._page_wallpapers()),
+            ("tasks", t["tab_tasks"], self._page_tasks()),
             ("tools", t["tab_tools"], self._page_tools()),
             ("keys", t["tab_keys"], self._page_keys()),
         ]
@@ -942,6 +997,8 @@ class ClockControlCenter:
             self._refresh_monitors_ui(None)
         elif key == "wallpapers" and not self._wp_loaded:
             self._populate_wallpapers()
+        elif key == "tasks":
+            self._refresh_tasks()
 
     def _on_toggle_lang(self, _):
         new_l = "en" if self.lang == "ru" else "ru"
@@ -1067,13 +1124,14 @@ class ClockControlCenter:
             (t["qa_area"], f'bash "{script_path("screenshot.sh")}" area'),
             (t["qa_full"], f'bash "{script_path("screenshot.sh")}" full'),
             (t["qa_files"], f'bash "{script_path("file_manager.sh")}"'),
+            (t["qa_lock"], "hyprlock || loginctl lock-session"),
             (t["qa_sleep"], "systemctl suspend"),
             (t["qa_reboot"], "systemctl reboot"),
             (t["qa_power"], "systemctl poweroff"),
         ]:
             b = Gtk.Button(label=lbl)
             b.get_style_context().add_class("act-btn")
-            b.connect("clicked", lambda _, c=cmd: (self.window.hide(), setattr(self, "visible", False), run_bg(c)))
+            b.connect("clicked", lambda _, c=cmd: (self._hide_window(), run_bg(c)))
             qa_row.pack_start(b, True, True, 0)
         qa_card.pack_start(qa_row, False, False, 0)
         right.pack_start(qa_card, False, False, 0)
@@ -1150,26 +1208,15 @@ class ClockControlCenter:
         w_row.pack_start(b_eco, True, True, 0)
         c1.pack_start(w_row, False, False, 0)
 
-        # Автораскладка EN ↔ RU (вкл/выкл + замена при Alt+Shift)
+        # Перевод выделенного текста по Alt+Shift
         c1.pack_start(self._sec_lbl(t["autolayout_title"]), False, False, 0)
         al_cfg = self._load_autolayout_cfg()
-        al_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        al_row.set_homogeneous(True)
-
-        self.al_en_btn = Gtk.Button(label=t["al_enabled"])
-        self.al_en_btn.get_style_context().add_class("act-btn")
-        if al_cfg.get("enabled", True) and al_cfg.get("auto_10_chars", True):
-            self.al_en_btn.get_style_context().add_class("active")
-        self.al_en_btn.connect("clicked", self._on_toggle_autolayout, "auto_10_chars")
-        al_row.pack_start(self.al_en_btn, True, True, 0)
-
         self.al_sw_btn = Gtk.Button(label=t["al_on_switch"])
         self.al_sw_btn.get_style_context().add_class("act-btn")
         if al_cfg.get("enabled", True) and al_cfg.get("convert_on_switch", True):
             self.al_sw_btn.get_style_context().add_class("active")
         self.al_sw_btn.connect("clicked", self._on_toggle_autolayout, "convert_on_switch")
-        al_row.pack_start(self.al_sw_btn, True, True, 0)
-        c1.pack_start(al_row, False, False, 0)
+        c1.pack_start(self.al_sw_btn, False, False, 0)
 
         right.pack_start(c1, True, True, 0)
 
@@ -1225,7 +1272,7 @@ class ClockControlCenter:
 
     def _load_autolayout_cfg(self):
         p = os.path.join(CACHE_DIR, "auto_layout.json")
-        cfg = {"enabled": True, "auto_10_chars": True, "convert_on_switch": True}
+        cfg = {"enabled": True, "convert_on_switch": True}
         if os.path.isfile(p):
             try:
                 cfg.update(json.load(open(p)))
@@ -1237,11 +1284,12 @@ class ClockControlCenter:
         p = os.path.join(CACHE_DIR, "auto_layout.json")
         pid_p = os.path.join(CACHE_DIR, "auto_layout.pid")
         cfg = self._load_autolayout_cfg()
-        cfg[field] = not bool(cfg.get(field, True))
-        cfg["enabled"] = bool(cfg.get("auto_10_chars", False) or cfg.get("convert_on_switch", False))
+        new_val = not bool(cfg.get("convert_on_switch", True))
+        cfg["convert_on_switch"] = new_val
+        cfg["enabled"] = new_val
         with open(p, "w") as f:
             json.dump(cfg, f, indent=2)
-        if cfg[field]:
+        if new_val:
             btn.get_style_context().add_class("active")
         else:
             btn.get_style_context().remove_class("active")
@@ -1254,7 +1302,7 @@ class ClockControlCenter:
                 alive = True
             except Exception:
                 pass
-        if cfg["enabled"] and not alive:
+        if new_val and not alive:
             run_bg(f'hyprctl dispatch \'hl.dsp.exec_cmd("python3 {script_path("auto_layout.py")}")\'')
 
     def _on_win_mode(self, btn, mk):
@@ -2075,6 +2123,125 @@ class ClockControlCenter:
         except Exception:
             pass
         run_bg(f'pkill swaybg 2>/dev/null; sleep 0.15; nohup swaybg -i "{path}" -m stretch </dev/null &>/dev/null &')
+
+    # ─── Вкладка 6.2: Диспетчер задач ────────────────────────────────────────
+    def _page_tasks(self):
+        t = self.t
+        self.task_sort = "cpu"
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_border_width(16)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.get_style_context().add_class("card")
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        top.pack_start(self._sec_lbl(t["tasks_title"]), True, True, 0)
+
+        self.tasks_summary_lbl = Gtk.Label(label="")
+        self.tasks_summary_lbl.get_style_context().add_class("badge-muted")
+        top.pack_start(self.tasks_summary_lbl, False, False, 8)
+
+        self.task_sort_cpu_btn = Gtk.Button(label=t["tasks_sort_cpu"])
+        self.task_sort_cpu_btn.get_style_context().add_class("act-btn")
+        self.task_sort_cpu_btn.get_style_context().add_class("active")
+        self.task_sort_cpu_btn.connect("clicked", self._set_task_sort, "cpu")
+        top.pack_start(self.task_sort_cpu_btn, False, False, 0)
+
+        self.task_sort_mem_btn = Gtk.Button(label=t["tasks_sort_mem"])
+        self.task_sort_mem_btn.get_style_context().add_class("act-btn")
+        self.task_sort_mem_btn.connect("clicked", self._set_task_sort, "mem")
+        top.pack_start(self.task_sort_mem_btn, False, False, 0)
+
+        ref_btn = Gtk.Button(label=t["refresh"])
+        ref_btn.get_style_context().add_class("primary-btn")
+        ref_btn.connect("clicked", lambda _: self._refresh_tasks())
+        top.pack_end(ref_btn, False, False, 0)
+        card.pack_start(top, False, False, 0)
+
+        self.tasks_search = Gtk.Entry()
+        self.tasks_search.set_placeholder_text(t["tasks_search"])
+        self.tasks_search.get_style_context().add_class("hex-entry")
+        self.tasks_search.connect("changed", lambda _: self._refresh_tasks())
+        card.pack_start(self.tasks_search, False, False, 0)
+
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.tasks_list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        sw.add(self.tasks_list_box)
+        card.pack_start(sw, True, True, 0)
+
+        root.pack_start(card, True, True, 0)
+        return root
+
+    def _set_task_sort(self, _, mode):
+        self.task_sort = mode
+        if mode == "cpu":
+            self.task_sort_cpu_btn.get_style_context().add_class("active")
+            self.task_sort_mem_btn.get_style_context().remove_class("active")
+        else:
+            self.task_sort_mem_btn.get_style_context().add_class("active")
+            self.task_sort_cpu_btn.get_style_context().remove_class("active")
+        self._refresh_tasks()
+
+    def _tick_tasks(self):
+        if self.visible and self.stack.get_visible_child_name() == "tasks":
+            self._refresh_tasks()
+        return True
+
+    def _refresh_tasks(self):
+        q = self.tasks_search.get_text().strip().lower() if hasattr(self, "tasks_search") else ""
+        sort_flag = "-pcpu" if getattr(self, "task_sort", "cpu") == "cpu" else "-rss"
+
+        def _w():
+            raw = run_out(f"ps -eo pid,pcpu,rss,comm --sort={sort_flag} --no-headers | head -n 60", timeout=2)
+            rows = []
+            for line in raw.splitlines():
+                parts = line.split(None, 3)
+                if len(parts) < 4:
+                    continue
+                pid, pcpu, rss_kb, comm = parts
+                if q and q not in comm.lower() and q not in pid:
+                    continue
+                mem_mb = int(rss_kb) / 1024.0 if rss_kb.isdigit() else 0.0
+                rows.append((pid, comm, pcpu, mem_mb))
+                if len(rows) >= 40:
+                    break
+            cpu, _, ram_t, _, _, _ = read_sys_stats()
+            GLib.idle_add(self._render_tasks, rows, cpu, ram_t)
+
+        threading.Thread(target=_w, daemon=True).start()
+
+    def _render_tasks(self, rows, cpu, ram_t):
+        t = self.t
+        self.tasks_summary_lbl.set_text(f"CPU {int(cpu)}%  •  RAM {ram_t}  •  {len(rows)} proc")
+        for child in self.tasks_list_box.get_children():
+            self.tasks_list_box.remove(child)
+
+        for pid, comm, pcpu, mem_mb in rows:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row.get_style_context().add_class("list-row")
+
+            lbl_name = Gtk.Label(label=f"{comm}  (PID {pid})", xalign=0)
+            row.pack_start(lbl_name, True, True, 0)
+
+            lbl_stats = Gtk.Label(label=f"CPU {pcpu}%   •   {mem_mb:.0f} MB")
+            lbl_stats.get_style_context().add_class("badge-muted")
+            row.pack_start(lbl_stats, False, False, 8)
+
+            b_term = Gtk.Button(label=f"✕ {t['tasks_term']}")
+            b_term.get_style_context().add_class("act-btn")
+            b_term.connect("clicked", lambda _, p=pid: (run_bg(f"kill {p}"), GLib.timeout_add(300, lambda: (self._refresh_tasks(), False)[1])))
+            row.pack_end(b_term, False, False, 0)
+
+            b_kill = Gtk.Button(label=f"⚡ {t['tasks_kill']}")
+            b_kill.get_style_context().add_class("act-btn")
+            b_kill.connect("clicked", lambda _, p=pid: (run_bg(f"kill -9 {p}"), GLib.timeout_add(300, lambda: (self._refresh_tasks(), False)[1])))
+            row.pack_end(b_kill, False, False, 0)
+
+            self.tasks_list_box.pack_start(row, False, False, 0)
+
+        self.tasks_list_box.show_all()
+        return False
 
     # ─── Вкладка 6.5: Система, Питание и Быстрые заметки ─────────────────────
     def _page_tools(self):
