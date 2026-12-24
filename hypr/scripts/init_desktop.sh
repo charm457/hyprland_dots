@@ -103,6 +103,7 @@ init_theme() {
 # Запуск служб
 start_polkit &
 start_wallpaper &
+"$HYPR_DIR/scripts/lock_screen.sh" --boot &
 init_theme
 "$HYPR_DIR/scripts/monitor_ctl.sh" auto &>/dev/null || true
 "$HYPR_DIR/scripts/window_mode.sh" init &>/dev/null || true

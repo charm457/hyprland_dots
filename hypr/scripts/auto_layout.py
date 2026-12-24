@@ -113,8 +113,11 @@ class SelectedLayoutSwitcher:
         if not self.cfg.get("enabled", True) or not self.cfg.get("convert_on_switch", True):
             return
 
-        # Ждём отпускания Alt+Shift
+        # Ждём отпускания Alt+Shift и синхронизируем виртуальную клавиатуру ydotool с новой раскладкой,
+        # чтобы Ctrl+C от ydotoold НИКОГДА не сбрасывал раскладку обратно на EN!
         time.sleep(0.18)
+        idx = "1" if target_lang == "ru" else "0"
+        subprocess.run(["hyprctl", "switchxkblayout", "ydotoold-virtual-device", idx], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         # Проверяем ТОЛЬКО реально выделенный прямо сейчас текст через Ctrl+C с маркером
         # (не используем wl-paste -p, т.к. primary selection хранит старое выделение после снятия!)
