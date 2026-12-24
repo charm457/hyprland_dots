@@ -1127,6 +1127,8 @@ class Sidebar:
         Gtk.main_quit()
 
     def _refresh_dynamic(self):
+        if not self.visible:
+            return True
         def _do():
             title  = player_get_title(self.lang)
             artist = player_get_artist()

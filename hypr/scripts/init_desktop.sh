@@ -143,3 +143,17 @@ if [[ -f "$HYPR_DIR/scripts/clock_center.py" ]]; then
     fi
     python3 "$HYPR_DIR/scripts/clock_center.py" &>> /tmp/clock_center.log &
 fi
+if [[ -f "$HYPR_DIR/scripts/auto_layout.py" ]]; then
+    if [[ -f "$CACHE_DIR/auto_layout.pid" ]]; then
+        kill "$(cat "$CACHE_DIR/auto_layout.pid")" 2>/dev/null || true
+        rm -f "$CACHE_DIR/auto_layout.pid"
+    fi
+    python3 "$HYPR_DIR/scripts/auto_layout.py" &>> /tmp/auto_layout.log &
+fi
+if [[ -f "$HYPR_DIR/scripts/snow_overlay.py" && -f "$CACHE_DIR/snow_config.json" ]] && grep -q '"enabled": true' "$CACHE_DIR/snow_config.json" 2>/dev/null; then
+    if [[ -f "$CACHE_DIR/snow_overlay.pid" ]]; then
+        kill "$(cat "$CACHE_DIR/snow_overlay.pid")" 2>/dev/null || true
+        rm -f "$CACHE_DIR/snow_overlay.pid"
+    fi
+    python3 "$HYPR_DIR/scripts/snow_overlay.py" &>> /tmp/snow_overlay.log &
+fi

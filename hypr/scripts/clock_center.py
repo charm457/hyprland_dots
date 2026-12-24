@@ -72,6 +72,8 @@ KEYBINDS_DATA = [
     ("Print", "Скриншот всего экрана", "Screenshot Fullscreen"),
     ("Super + Alt + P", "Позиция Waybar", "Cycle Waybar Position"),
     ("Super + ] / [", "Следующие / предыдущие обои", "Next / Prev Wallpaper"),
+    ("Super + Shift + Space", "Перевести текст при ошибке раскладки (EN ↔ RU)", "Fix Wrong Keyboard Layout (Line/Selection)"),
+    ("Super + Alt + Space", "Перевести последнее слово (EN ↔ RU)", "Fix Wrong Keyboard Layout (Last Word)"),
     ("Super + 1..0", "Переключить рабочий стол 1..10", "Switch Workspace 1..10"),
     ("Super + Shift + 1..0", "Перенести окно на стол 1..10", "Move Window to Workspace"),
     ("Super + ЛКМ / ПКМ", "Тянуть / менять размер окна", "Drag / Resize Window"),
@@ -86,6 +88,7 @@ LOCALES = {
         "tab_bt": "󰂯  Bluetooth",
         "tab_monitors": "🖥  Мониторы (2 экрана)",
         "tab_wallpapers": "🖼  Обои",
+        "tab_tools": "🛠  Система и Заметки",
         "tab_keys": "⌨  Горячие клавиши",
         "close": "✕  Скрыть (Esc)",
         "lang_btn": "🌐 EN",
@@ -102,6 +105,9 @@ LOCALES = {
         "mode_tiling": "▦ Тайлинг",
         "mode_floating": "∞ Бесконечный",
         "minimap_toggle": "🗺 Мини-карта (∞)",
+        "autolayout_title": "АВТОРАСКЛАДКА EN ↔ RU",
+        "al_enabled": "󰌌 Авто (10 симв.)",
+        "al_on_switch": "⇄ Замена при Alt+Shift",
         "waybar_title": "ПАНЕЛЬ WAYBAR",
         "wb_top": "⬆ Вверху",
         "wb_bottom": "⬇ Внизу",
@@ -167,6 +173,24 @@ LOCALES = {
         "auto": "Авто",
         "wp_empty": "В папке ~/wallpapers пока нет изображений",
         "keys_search": "Поиск горячих клавиш...",
+        "snow_title": "❄️ НОВОГОДНИЙ СНЕГ (ПОВЕРХ ОКОН И WAYBAR)",
+        "snow_toggle": "❄️ Снег",
+        "snow_drifts": "🏔 Сугробы снизу окон",
+        "snow_wb": "❄ Снег на Waybar",
+        "snow_count": "Количество снежинок",
+        "snow_speed": "Скорость падения",
+        "tools_perf": "ПРОФИЛЬ ПРОИЗВОДИТЕЛЬНОСТИ CPU",
+        "perf_eco": "󰁹 Эко",
+        "perf_bal": "⚖ Баланс",
+        "perf_max": "🚀 Максимум",
+        "tools_modes": "РЕЖИМЫ И УТИЛИТЫ",
+        "dnd_btn": "🔕 Не беспокоить (DND)",
+        "night_btn": "🌙 Ночной свет (Тёплый)",
+        "tools_maint": "ПЕРЕЗАГРУЗКА И ОБСЛУЖИВАНИЕ",
+        "reload_wb": "↻ Перезагрузить Waybar",
+        "reload_hypr": "↻ Перезагрузить Hyprland",
+        "clear_cache": "🧹 Очистить кэш миниатюр",
+        "notes_title": "📝 БЫСТРЫЕ ЗАМЕТКИ (АВТОСОХРАНЕНИЕ)",
     },
     "en": {
         "title": "✦  CONTROL CENTER",
@@ -176,6 +200,7 @@ LOCALES = {
         "tab_bt": "󰂯  Bluetooth",
         "tab_monitors": "🖥  Dual Monitors",
         "tab_wallpapers": "🖼  Wallpapers",
+        "tab_tools": "🛠  System & Notes",
         "tab_keys": "⌨  Keybindings",
         "close": "✕  Hide (Esc)",
         "lang_btn": "🌐 RU",
@@ -192,6 +217,9 @@ LOCALES = {
         "mode_tiling": "▦ Tiling",
         "mode_floating": "∞ Infinite",
         "minimap_toggle": "🗺 Minimap (∞)",
+        "autolayout_title": "AUTO LAYOUT EN ↔ RU",
+        "al_enabled": "󰌌 Auto (10 chars)",
+        "al_on_switch": "⇄ Convert on Alt+Shift",
         "waybar_title": "WAYBAR POSITION",
         "wb_top": "⬆ Top",
         "wb_bottom": "⬇ Bottom",
@@ -257,6 +285,24 @@ LOCALES = {
         "auto": "Auto",
         "wp_empty": "No images found in ~/wallpapers",
         "keys_search": "Search keybindings...",
+        "snow_title": "❄️ NEW YEAR SNOW (OVER WINDOWS & WAYBAR)",
+        "snow_toggle": "❄️ Snow Effect",
+        "snow_drifts": "🏔 Window Bottom Snow",
+        "snow_wb": "❄ Waybar Snow",
+        "snow_count": "Snowflake Count",
+        "snow_speed": "Fall Speed",
+        "tools_perf": "CPU PERFORMANCE PROFILE",
+        "perf_eco": "󰁹 Power Saver",
+        "perf_bal": "⚖ Balanced",
+        "perf_max": "🚀 Performance",
+        "tools_modes": "MODES & UTILITIES",
+        "dnd_btn": "🔕 Do Not Disturb",
+        "night_btn": "🌙 Night Light",
+        "tools_maint": "MAINTENANCE & RELOAD",
+        "reload_wb": "↻ Reload Waybar",
+        "reload_hypr": "↻ Reload Hyprland",
+        "clear_cache": "🧹 Clear Thumbnail Cache",
+        "notes_title": "📝 QUICK NOTES (AUTOSAVE)",
     },
 }
 
@@ -271,6 +317,7 @@ STYLE_PRESETS = [
     ("macos", "glass", "💎 macOS Glass"),
     ("macos", "dark", "🌘 macOS Dark"),
     ("macos", "light", "🌖 macOS Light"),
+    ("newyear", "snow", "🎄 New Year Snow"),
 ]
 
 COLOR_GROUPS = [
@@ -861,6 +908,7 @@ class ClockControlCenter:
             ("bt", t["tab_bt"], self._page_bt()),
             ("monitors", t["tab_monitors"], self._page_monitors()),
             ("wallpapers", t["tab_wallpapers"], self._page_wallpapers()),
+            ("tools", t["tab_tools"], self._page_tools()),
             ("keys", t["tab_keys"], self._page_keys()),
         ]
         for key, label, widget in pages:
@@ -1101,6 +1149,28 @@ class ClockControlCenter:
         b_eco.connect("clicked", lambda btn: run_bg("powerprofilesctl set balanced" if btn.get_style_context().has_class("active") else "powerprofilesctl set power-saver"))
         w_row.pack_start(b_eco, True, True, 0)
         c1.pack_start(w_row, False, False, 0)
+
+        # Автораскладка EN ↔ RU (вкл/выкл + замена при Alt+Shift)
+        c1.pack_start(self._sec_lbl(t["autolayout_title"]), False, False, 0)
+        al_cfg = self._load_autolayout_cfg()
+        al_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        al_row.set_homogeneous(True)
+
+        self.al_en_btn = Gtk.Button(label=t["al_enabled"])
+        self.al_en_btn.get_style_context().add_class("act-btn")
+        if al_cfg.get("enabled", True) and al_cfg.get("auto_10_chars", True):
+            self.al_en_btn.get_style_context().add_class("active")
+        self.al_en_btn.connect("clicked", self._on_toggle_autolayout, "auto_10_chars")
+        al_row.pack_start(self.al_en_btn, True, True, 0)
+
+        self.al_sw_btn = Gtk.Button(label=t["al_on_switch"])
+        self.al_sw_btn.get_style_context().add_class("act-btn")
+        if al_cfg.get("enabled", True) and al_cfg.get("convert_on_switch", True):
+            self.al_sw_btn.get_style_context().add_class("active")
+        self.al_sw_btn.connect("clicked", self._on_toggle_autolayout, "convert_on_switch")
+        al_row.pack_start(self.al_sw_btn, True, True, 0)
+        c1.pack_start(al_row, False, False, 0)
+
         right.pack_start(c1, True, True, 0)
 
         # Медиа, Громкость, Аудиовыход, Яркость
@@ -1152,6 +1222,40 @@ class ClockControlCenter:
 
         sw.add(grid)
         return sw
+
+    def _load_autolayout_cfg(self):
+        p = os.path.join(CACHE_DIR, "auto_layout.json")
+        cfg = {"enabled": True, "auto_10_chars": True, "convert_on_switch": True}
+        if os.path.isfile(p):
+            try:
+                cfg.update(json.load(open(p)))
+            except Exception:
+                pass
+        return cfg
+
+    def _on_toggle_autolayout(self, btn, field):
+        p = os.path.join(CACHE_DIR, "auto_layout.json")
+        pid_p = os.path.join(CACHE_DIR, "auto_layout.pid")
+        cfg = self._load_autolayout_cfg()
+        cfg[field] = not bool(cfg.get(field, True))
+        cfg["enabled"] = bool(cfg.get("auto_10_chars", False) or cfg.get("convert_on_switch", False))
+        with open(p, "w") as f:
+            json.dump(cfg, f, indent=2)
+        if cfg[field]:
+            btn.get_style_context().add_class("active")
+        else:
+            btn.get_style_context().remove_class("active")
+
+        alive = False
+        if os.path.isfile(pid_p):
+            try:
+                pid = int(open(pid_p).read().strip())
+                os.kill(pid, signal.SIGUSR1)
+                alive = True
+            except Exception:
+                pass
+        if cfg["enabled"] and not alive:
+            run_bg(f'hyprctl dispatch \'hl.dsp.exec_cmd("python3 {script_path("auto_layout.py")}")\'')
 
     def _on_win_mode(self, btn, mk):
         for b in self.mode_btns.values():
@@ -1235,6 +1339,61 @@ class ClockControlCenter:
             fb.add(b)
         top_card.pack_start(fb, False, False, 0)
         box.pack_start(top_card, False, False, 0)
+
+        # 1.5 Карточка Новогоднего снега (эффект поверх окон и Waybar)
+        snow_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        snow_card.get_style_context().add_class("card")
+        snow_card.pack_start(self._sec_lbl(t["snow_title"]), False, False, 0)
+
+        scfg = self._load_snow_cfg()
+        s_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        s_row.set_homogeneous(True)
+
+        self.snow_en_btn = Gtk.Button(label=t["snow_toggle"])
+        self.snow_en_btn.get_style_context().add_class("act-btn")
+        if scfg.get("enabled", False):
+            self.snow_en_btn.get_style_context().add_class("active")
+        self.snow_en_btn.connect("clicked", self._on_snow_toggle, "enabled")
+        s_row.pack_start(self.snow_en_btn, True, True, 0)
+
+        self.snow_drifts_btn = Gtk.Button(label=t["snow_drifts"])
+        self.snow_drifts_btn.get_style_context().add_class("act-btn")
+        if scfg.get("drifts", True):
+            self.snow_drifts_btn.get_style_context().add_class("active")
+        self.snow_drifts_btn.connect("clicked", self._on_snow_toggle, "drifts")
+        s_row.pack_start(self.snow_drifts_btn, True, True, 0)
+
+        self.snow_wb_btn = Gtk.Button(label=t["snow_wb"])
+        self.snow_wb_btn.get_style_context().add_class("act-btn")
+        if scfg.get("waybar_snow", True):
+            self.snow_wb_btn.get_style_context().add_class("active")
+        self.snow_wb_btn.connect("clicked", self._on_snow_toggle, "waybar_snow")
+        s_row.pack_start(self.snow_wb_btn, True, True, 0)
+        snow_card.pack_start(s_row, False, False, 0)
+
+        s_sliders = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        s_sliders.set_homogeneous(True)
+
+        c_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        c_box.pack_start(Gtk.Label(label=t["snow_count"]), False, False, 0)
+        sc_cnt = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 20, 180, 5)
+        sc_cnt.set_value(float(scfg.get("count", 75)))
+        sc_cnt.set_digits(0)
+        sc_cnt.connect("value-changed", lambda s: self._update_snow_param("count", int(s.get_value())))
+        c_box.pack_start(sc_cnt, True, True, 0)
+        s_sliders.pack_start(c_box, True, True, 0)
+
+        sp_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        sp_box.pack_start(Gtk.Label(label=t["snow_speed"]), False, False, 0)
+        sc_spd = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.4, 2.2, 0.1)
+        sc_spd.set_value(float(scfg.get("speed", 1.0)))
+        sc_spd.set_digits(1)
+        sc_spd.connect("value-changed", lambda s: self._update_snow_param("speed", round(s.get_value(), 2)))
+        sp_box.pack_start(sc_spd, True, True, 0)
+        s_sliders.pack_start(sp_box, True, True, 0)
+
+        snow_card.pack_start(s_sliders, False, False, 0)
+        box.pack_start(snow_card, False, False, 0)
 
         ed_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         ed_card.get_style_context().add_class("card")
@@ -1328,12 +1487,59 @@ class ClockControlCenter:
             sw_script = os.path.join(HOME, "hyprland_dots", "switch.sh")
         run_bg(f'bash "{sw_script}" {target}')
 
+    def _load_snow_cfg(self):
+        p = os.path.join(CACHE_DIR, "snow_config.json")
+        cfg = {"enabled": False, "count": 75, "speed": 1.0, "drifts": True, "waybar_snow": True}
+        if os.path.isfile(p):
+            try:
+                cfg.update(json.load(open(p)))
+            except Exception:
+                pass
+        return cfg
+
+    def _apply_snow_cfg(self, cfg):
+        p = os.path.join(CACHE_DIR, "snow_config.json")
+        pid_p = os.path.join(CACHE_DIR, "snow_overlay.pid")
+        with open(p, "w") as f:
+            json.dump(cfg, f, indent=2)
+        alive = False
+        if os.path.isfile(pid_p):
+            try:
+                pid = int(open(pid_p).read().strip())
+                os.kill(pid, signal.SIGUSR1)
+                alive = True
+            except Exception:
+                pass
+        if cfg.get("enabled") and not alive:
+            run_bg(f'hyprctl dispatch \'hl.dsp.exec_cmd("python3 {script_path("snow_overlay.py")}")\'')
+
+    def _on_snow_toggle(self, btn, field):
+        cfg = self._load_snow_cfg()
+        cfg[field] = not bool(cfg.get(field, False))
+        if cfg[field]:
+            btn.get_style_context().add_class("active")
+        else:
+            btn.get_style_context().remove_class("active")
+        self._apply_snow_cfg(cfg)
+
+    def _update_snow_param(self, field, val):
+        cfg = self._load_snow_cfg()
+        cfg[field] = val
+        self._apply_snow_cfg(cfg)
+
     def _on_preset_click(self, btn, cat, sub, tk):
         for b in self.preset_btns.values():
             b.get_style_context().remove_class("active")
         btn.get_style_context().add_class("active")
         self.custom_theme["enabled"] = False
         run_bg(f'bash "{script_path("theme_ctl.sh")}" set {cat} {sub}')
+        # При выборе Новогодней темы автоматически включаем снег!
+        if cat == "newyear":
+            cfg = self._load_snow_cfg()
+            cfg["enabled"] = True
+            if hasattr(self, "snow_en_btn"):
+                self.snow_en_btn.get_style_context().add_class("active")
+            self._apply_snow_cfg(cfg)
         GLib.timeout_add(200, lambda: (self._apply_css(), False)[1])
 
     def _on_apply_colors(self, _):
@@ -1869,6 +2075,127 @@ class ClockControlCenter:
         except Exception:
             pass
         run_bg(f'pkill swaybg 2>/dev/null; sleep 0.15; nohup swaybg -i "{path}" -m stretch </dev/null &>/dev/null &')
+
+    # ─── Вкладка 6.5: Система, Питание и Быстрые заметки ─────────────────────
+    def _page_tools(self):
+        t = self.t
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_border_width(16)
+
+        # 1. Профиль производительности CPU
+        c_perf = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        c_perf.get_style_context().add_class("card")
+        c_perf.pack_start(self._sec_lbl(t["tools_perf"]), False, False, 0)
+        cur_p = run_out("powerprofilesctl get") or "balanced"
+        p_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        p_row.set_homogeneous(True)
+        perf_btns = {}
+
+        def _set_perf(btn, prof):
+            for b in perf_btns.values():
+                b.get_style_context().remove_class("active")
+            btn.get_style_context().add_class("active")
+            run_bg(f"powerprofilesctl set {prof}")
+
+        for pk, pl in [("power-saver", t["perf_eco"]), ("balanced", t["perf_bal"]), ("performance", t["perf_max"])]:
+            b = Gtk.Button(label=pl)
+            b.get_style_context().add_class("act-btn")
+            if pk == cur_p:
+                b.get_style_context().add_class("active")
+            b.connect("clicked", _set_perf, pk)
+            perf_btns[pk] = b
+            p_row.pack_start(b, True, True, 0)
+        c_perf.pack_start(p_row, False, False, 0)
+
+        # 2. Режимы DND и Ночной свет
+        c_perf.pack_start(self._sec_lbl(t["tools_modes"]), False, False, 0)
+        u_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        u_row.set_homogeneous(True)
+
+        dnd_btn = Gtk.Button(label=t["dnd_btn"])
+        dnd_btn.get_style_context().add_class("act-btn")
+        if run_out("dunstctl is-paused") == "true":
+            dnd_btn.get_style_context().add_class("active")
+
+        def _toggle_dnd(btn):
+            run_bg("dunstctl set-paused toggle")
+            if btn.get_style_context().has_class("active"):
+                btn.get_style_context().remove_class("active")
+            else:
+                btn.get_style_context().add_class("active")
+
+        dnd_btn.connect("clicked", _toggle_dnd)
+        u_row.pack_start(dnd_btn, True, True, 0)
+
+        night_btn = Gtk.Button(label=t["night_btn"])
+        night_btn.get_style_context().add_class("act-btn")
+        if run_out("pgrep -x hyprsunset"):
+            night_btn.get_style_context().add_class("active")
+
+        def _toggle_night(btn):
+            if btn.get_style_context().has_class("active"):
+                btn.get_style_context().remove_class("active")
+                run_bg("pkill -x hyprsunset")
+            else:
+                btn.get_style_context().add_class("active")
+                run_bg("hyprsunset -t 4200")
+
+        night_btn.connect("clicked", _toggle_night)
+        u_row.pack_start(night_btn, True, True, 0)
+        c_perf.pack_start(u_row, False, False, 0)
+
+        # 3. Перезагрузка и очистка
+        c_perf.pack_start(self._sec_lbl(t["tools_maint"]), False, False, 0)
+        m_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        m_row.set_homogeneous(True)
+        for lbl, cmd in [
+            (t["reload_wb"], 'pkill -9 -x waybar; sleep 0.3; hyprctl dispatch \'hl.dsp.exec_cmd("waybar")\''),
+            (t["reload_hypr"], "hyprctl reload"),
+            (t["clear_cache"], f'rm -rf "{THUMB_DIR}"/*'),
+        ]:
+            b = Gtk.Button(label=lbl)
+            b.get_style_context().add_class("act-btn")
+            b.connect("clicked", lambda _, c=cmd: run_bg(c))
+            m_row.pack_start(b, True, True, 0)
+        c_perf.pack_start(m_row, False, False, 0)
+        box.pack_start(c_perf, False, False, 0)
+
+        # 4. Быстрые заметки с автосохранением
+        c_notes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        c_notes.get_style_context().add_class("card")
+        c_notes.pack_start(self._sec_lbl(t["notes_title"]), False, False, 0)
+
+        notes_path = os.path.join(CACHE_DIR, "quick_notes.txt")
+        tv = Gtk.TextView()
+        tv.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        tv.set_size_request(-1, 220)
+        buf = tv.get_buffer()
+        if os.path.isfile(notes_path):
+            try:
+                buf.set_text(open(notes_path).read())
+            except Exception:
+                pass
+
+        def _save_notes(b):
+            s, e = b.get_bounds()
+            try:
+                with open(notes_path, "w") as f:
+                    f.write(b.get_text(s, e, True))
+            except Exception:
+                pass
+
+        buf.connect("changed", _save_notes)
+        nsw = Gtk.ScrolledWindow()
+        nsw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        nsw.add(tv)
+        c_notes.pack_start(nsw, True, True, 0)
+        box.pack_start(c_notes, True, True, 0)
+
+        sw.add(box)
+        return sw
 
     # ─── Вкладка 7: Горячие клавиши с поиском ────────────────────────────────
     def _page_keys(self):

@@ -18,6 +18,7 @@
         "hyprland/window"
     ],
     "modules-right": [
+        "hyprland/language",
         "pulseaudio",
         "network",
         "battery",
@@ -77,6 +78,13 @@
         "format": "{}",
         "max-length": 40,
         "separate-outputs": true
+    },
+    "hyprland/language": {
+        "format": "{}",
+        "format-en": "EN",
+        "format-ru": "RU",
+        "on-click": "hyprctl switchxkblayout all next",
+        "tooltip-format": "Раскладка клавиатуры (ЛКМ — переключить)"
     },
     "pulseaudio": {
         "format": "{icon} {volume}%",

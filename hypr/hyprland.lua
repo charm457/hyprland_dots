@@ -200,10 +200,12 @@ hl.bind(mainMod .. " + ALT + S",   hl.dsp.exec_cmd(home .. "/.config/hypr/script
 hl.bind("Print",                   hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/screenshot.sh full"))
 hl.bind(mainMod .. " + Print",     hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/screenshot.sh window"))
 
--- Справка по клавишам и язык
+-- Справка по клавишам, язык и автоконвертация раскладки EN ↔ RU
 hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/keybinds_help.sh"))
 hl.bind(mainMod .. " + F1",    hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/keybinds_help.sh"))
 hl.bind(mainMod .. " + ALT + L", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/lang_ctl.sh toggle"))
+hl.bind(mainMod .. " + SHIFT + space", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/layout_convert.sh line"))
+hl.bind(mainMod .. " + ALT + space",   hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/layout_convert.sh word"))
 
 --------------------------------
 ---- WINDOWS RULES -------------

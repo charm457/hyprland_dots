@@ -1,0 +1,101 @@
+/* ==============================================================================
+ * Waybar Theme: New Year Snow (Новогодняя зимняя панель)
+ * ============================================================================== */
+* {
+    font-family: "JetBrainsMono Nerd Font", "Font Awesome 6 Free", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 0;
+}
+
+window#waybar {
+    background: linear-gradient(90deg, rgba(11, 20, 38, 0.92), rgba(18, 28, 52, 0.92), rgba(11, 20, 38, 0.92));
+    color: #f0f9ff;
+    border-radius: 14px;
+    border: 1px solid rgba(125, 211, 252, 0.45);
+    box-shadow: 0 4px 16px rgba(125, 211, 252, 0.18);
+}
+
+#custom-menu, #custom-apple {
+    color: #7dd3fc;
+    background-color: rgba(125, 211, 252, 0.14);
+    border-radius: 10px;
+    padding: 0 12px;
+    margin: 4px 4px 4px 6px;
+    font-size: 15px;
+}
+
+#workspaces {
+    background-color: rgba(15, 23, 42, 0.65);
+    border-radius: 10px;
+    margin: 4px 4px;
+    padding: 0 4px;
+    border: 1px solid rgba(125, 211, 252, 0.2);
+}
+
+#workspaces button {
+    color: #bae6fd;
+    padding: 0 8px;
+    margin: 3px 2px;
+    border-radius: 8px;
+    background: transparent;
+}
+
+#workspaces button:hover {
+    background-color: rgba(125, 211, 252, 0.2);
+    color: #ffffff;
+}
+
+#workspaces button.active {
+    background: linear-gradient(135deg, #f43f5e, #fbbf24);
+    color: #0b1220;
+    font-weight: 800;
+}
+
+#window {
+    color: #e0f2fe;
+    padding: 0 10px;
+}
+
+#clock {
+    color: #fef3c7;
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    border-radius: 10px;
+    padding: 0 14px;
+    margin: 4px 0;
+    font-weight: 700;
+}
+
+#language, #pulseaudio, #network, #battery, #custom-theme, #custom-control_center, #tray, #custom-power {
+    background-color: rgba(30, 41, 59, 0.65);
+    color: #e0f2fe;
+    border: 1px solid rgba(125, 211, 252, 0.2);
+    border-radius: 10px;
+    padding: 0 10px;
+    margin: 4px 3px;
+}
+
+#language {
+    color: #7dd3fc;
+}
+
+#battery.warning {
+    color: #fbbf24;
+}
+
+#battery.critical {
+    color: #fb7185;
+}
+
+#custom-power {
+    color: #fb7185;
+    margin-right: 6px;
+}
+
+tooltip {
+    background-color: rgba(11, 20, 38, 0.96);
+    border: 1px solid rgba(125, 211, 252, 0.45);
+    border-radius: 10px;
+    color: #f0f9ff;
+}

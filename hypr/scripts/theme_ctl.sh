@@ -25,6 +25,8 @@ menu_icon() {
     cur=$(get_current_theme)
     if [[ "$cur" == macos* ]]; then
         echo ""
+    elif [[ "$cur" == newyear* ]]; then
+        echo "❄"
     elif [[ "$cur" == white* ]]; then
         echo "󰄛"
     else
@@ -114,9 +116,10 @@ case "${1:-get}" in
         ;;
     list)
         echo "Доступные стили:"
-        echo "  black  -> solid, stealth, glass"
-        echo "  white  -> clean, glass, latte"
-        echo "  macos  -> pitch_dark, glass, dark, light"
+        echo "  black   -> solid, stealth, glass"
+        echo "  white   -> clean, glass, latte"
+        echo "  macos   -> pitch_dark, glass, dark, light"
+        echo "  newyear -> snow"
         ;;
     *)
         echo "Использование: $0 [set <категория> <подстиль> [--with-wallpaper] | get | menu_icon | list]"

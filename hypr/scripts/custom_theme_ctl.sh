@@ -209,7 +209,7 @@ window#waybar {{
     color: {wb_clk};
     background-color: {wb_mod};
 }}
-#pulseaudio, #network, #battery, #tray, #window, #custom-menu, #custom-theme, #custom-power, #custom-control_center, #custom-apple {{
+#language, #pulseaudio, #network, #battery, #tray, #window, #custom-menu, #custom-theme, #custom-power, #custom-control_center, #custom-apple {{
     background-color: {wb_mod};
     color: {wb_fg};
     border-color: {wb_brd};
