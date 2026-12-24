@@ -152,9 +152,17 @@ if [[ -f "$HYPR_DIR/scripts/auto_layout.py" ]]; then
     python3 "$HYPR_DIR/scripts/auto_layout.py" &>> /tmp/auto_layout.log &
 fi
 if [[ -f "$HYPR_DIR/scripts/snow_overlay.py" && -f "$CACHE_DIR/snow_config.json" ]] && grep -q '"enabled": true' "$CACHE_DIR/snow_config.json" 2>/dev/null; then
-    if [[ -f "$CACHE_DIR/snow_overlay.pid" ]]; then
-        kill "$(cat "$CACHE_DIR/snow_overlay.pid")" 2>/dev/null || true
-        rm -f "$CACHE_DIR/snow_overlay.pid"
-    fi
-    python3 "$HYPR_DIR/scripts/snow_overlay.py" &>> /tmp/snow_overlay.log &
+    (
+        # Ждём завершения hyprlock на старте, чтобы snow_overlay гарантированно появился после разблокировки
+        sleep 0.8
+        while pgrep -x hyprlock &>/dev/null; do
+            sleep 0.4
+        done
+        sleep 0.3
+        if [[ -f "$CACHE_DIR/snow_overlay.pid" ]]; then
+            kill "$(cat "$CACHE_DIR/snow_overlay.pid")" 2>/dev/null || true
+            rm -f "$CACHE_DIR/snow_overlay.pid"
+        fi
+        python3 "$HYPR_DIR/scripts/snow_overlay.py" &>> /tmp/snow_overlay.log &
+    ) &
 fi

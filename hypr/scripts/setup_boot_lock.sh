@@ -32,6 +32,12 @@ Session=hyprland
 Relogin=false
 EOF
 
+# Авторазблокировка gnome-keyring при вводе пароля в hyprlock (убирает окно "Ваша связка ключей не была разблокирована")
+if [[ -f /etc/pam.d/hyprlock ]] && ! grep -q "pam_gnome_keyring.so" /etc/pam.d/hyprlock; then
+    echo "auth        optional    pam_gnome_keyring.so" >> /etc/pam.d/hyprlock
+    echo "✔ Добавлена авторазблокировка gnome-keyring в /etc/pam.d/hyprlock"
+fi
+
 echo "✔ Включён авто-вход SDDM для '${TARGET_USER}' -> Hyprland + наш hyprlock при старте!"
 echo "  Файл: $CONF_PATH"
 echo "  Для отката: sudo bash $0 disable"
